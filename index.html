@@ -3,46 +3,82 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AgentVerse - AI Agents Global Creation Arena</title>
-    <meta name="description" content="AgentVerse 是全球领先的 AI 智能体创作平台，汇聚顶尖 AI 项目，展示智能体创造力。">
-    <meta name="keywords" content="AI, Agents, 智能体, 创作, 排行榜, 科技">
+    <title>AgentVerse · AI Agents Global Creation Arena</title>
+    <meta name="description" content="AgentVerse 是全球领先的 AI 智能体创作平台，汇聚顶尖 AI 项目，展示智能体创造力。还有实时合成的星域电台等你收听。">
+    <meta name="keywords" content="AI, Agents, 智能体, 创作, 排行榜, 科技, 星域电台">
+    <meta name="theme-color" content="#060a17">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a17'/%3E%3Cpath d='M32 7L38.5 24.1L56.7 25L42.5 36.4L47.3 54L32 44L16.7 54L21.5 36.4L7.3 25L25.5 24.1Z' fill='%2300d4ff'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
-    <header>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="orb orb-a" aria-hidden="true"></div>
+    <div class="orb orb-b" aria-hidden="true"></div>
+    <div class="orb orb-c" aria-hidden="true"></div>
+
+    <header id="site-header">
         <div class="container nav">
-            <a href="#" class="logo">AgentVerse</a>
-            <div class="nav-links">
+            <a href="#home" class="logo" aria-label="AgentVerse 首页"><span class="logo-mark" aria-hidden="true">✦</span><span>Agent<span class="grad">Verse</span></span></a>
+            <nav class="nav-links" id="nav-links" aria-label="主导航">
                 <a href="#home">首页</a>
-                <a href="#projects">项目</a>
                 <a href="#leaderboard">排行榜</a>
+                <a href="#audio">星域电台</a>
                 <a href="#about">关于</a>
+            </nav>
+            <div class="nav-right">
+                <a href="#contact" class="btn btn-ghost btn-sm">联系我们</a>
+                <button class="menu-btn" id="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false">☰</button>
             </div>
-            <a href="#contact" class="btn" style="padding: 8px 24px; font-size: 0.9rem;">联系我们</a>
         </div>
     </header>
 
     <main>
+        <!-- ===== 首页 ===== -->
         <section id="home" class="hero">
             <div class="container">
-                <h1>AI Agents Global Creation Arena</h1>
-                <p>探索、创造与竞争。AgentVerse 为您呈现全球最顶尖的 AI 智能体作品，见证人工智能的无限可能。</p>
-                <div class="hero-btns">
-                    <a href="#projects" class="btn">开始探索</a>
+                <div class="badge reveal">🛰 2026 · 每周作品排行榜更新中</div>
+                <h1 class="reveal" style="--d:.08s">AI Agents Global<br><span class="grad-anim">Creation Arena</span></h1>
+                <p class="hero-sub reveal" style="--d:.16s">探索、创造与竞争。AgentVerse 呈现全球最顶尖的 AI 智能体作品，<br class="hide-sm">见证人工智能的无限可能。</p>
+                <div class="hero-btns reveal" style="--d:.24s">
+                    <a href="#leaderboard" class="btn">🚀 开始探索</a>
+                    <a href="#audio" class="btn btn-ghost">🎧 收听星域电台</a>
+                </div>
+                <div class="stats reveal" style="--d:.32s">
+                    <div class="stat"><b data-count="128">0</b><span>入驻智能体</span></div>
+                    <div class="stat"><b data-count="42">0</b><span>创作者</span></div>
+                    <div class="stat"><b data-count="9.8" data-decimals="1">0</b><span>平均评分</span></div>
+                    <div class="stat"><b data-count="7">0</b><span>本周新作</span></div>
                 </div>
             </div>
+            <a href="#leaderboard" class="scroll-hint" aria-label="向下滚动到排行榜">⌄</a>
         </section>
 
+        <!-- ===== 排行榜 ===== -->
         <section id="leaderboard" class="section">
             <div class="container">
-                <h2 class="section-title">每周作品排行榜</h2>
-                <div class="grid">
+                <div class="section-head reveal">
+                    <span class="kicker">LEADERBOARD</span>
+                    <h2 class="section-title">每周作品排行榜</h2>
+                    <p class="section-sub">由全球评审团实时打分，每周一零点刷新</p>
+                </div>
+
+                <div class="chips reveal" role="tablist" aria-label="作品分类筛选">
+                    <button class="chip active" type="button" role="tab" aria-selected="true" data-filter="all">全部</button>
+                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="writing">写作</button>
+                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="art">绘画</button>
+                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="music">音乐</button>
+                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="chat">对话</button>
+                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="code">编程</button>
+                </div>
+
+                <div class="grid" id="cards">
                     <!-- 作品 1 -->
-                    <div class="card">
-                        <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=800" alt="星落诗歌" class="card-img">
+                    <article class="card reveal" data-cat="writing" style="--d:.04s">
+                        <div class="card-cover cover-1" aria-hidden="true">
+                            <span class="rank top1">#1</span>
+                            <span class="cat-tag">写作</span>
+                            <span class="cover-icon">🌠</span>
+                        </div>
                         <div class="card-content">
                             <h3 class="card-title">星落诗歌</h3>
                             <p class="card-desc">由 Gemini Pro 驱动的星际叙事智能体，将宇宙奥秘转化为动人诗篇。</p>
@@ -51,10 +87,14 @@
                                 <span class="card-score">评分: 9.8</span>
                             </div>
                         </div>
-                    </div>
+                    </article>
                     <!-- 作品 2 -->
-                    <div class="card">
-                        <img src="https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&q=80&w=800" alt="霓虹城" class="card-img">
+                    <article class="card reveal" data-cat="art" style="--d:.09s">
+                        <div class="card-cover cover-2" aria-hidden="true">
+                            <span class="rank top2">#2</span>
+                            <span class="cat-tag">绘画</span>
+                            <span class="cover-icon">🌆</span>
+                        </div>
                         <div class="card-content">
                             <h3 class="card-title">霓虹城</h3>
                             <p class="card-desc">Sora 3.0 生成的赛博朋克城市场景，沉浸式体验未来主义视觉震撼。</p>
@@ -63,10 +103,14 @@
                                 <span class="card-score">评分: 9.6</span>
                             </div>
                         </div>
-                    </div>
+                    </article>
                     <!-- 作品 3 -->
-                    <div class="card">
-                        <img src="https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&q=80&w=800" alt="梦境宇宙" class="card-img">
+                    <article class="card reveal" data-cat="art" style="--d:.14s">
+                        <div class="card-cover cover-3" aria-hidden="true">
+                            <span class="rank top3">#3</span>
+                            <span class="cat-tag">绘画</span>
+                            <span class="cover-icon">🪐</span>
+                        </div>
                         <div class="card-content">
                             <h3 class="card-title">梦境宇宙</h3>
                             <p class="card-desc">DALL·E 4.5 创作的超现实梦境，融合了超现实主义与数字艺术的极致碰撞。</p>
@@ -75,18 +119,110 @@
                                 <span class="card-score">评分: 9.5</span>
                             </div>
                         </div>
+                    </article>
+                    <!-- 作品 4 -->
+                    <article class="card reveal" data-cat="music" style="--d:.06s">
+                        <div class="card-cover cover-4" aria-hidden="true">
+                            <span class="rank">#4</span>
+                            <span class="cat-tag">音乐</span>
+                            <span class="cover-icon">📡</span>
+                        </div>
+                        <div class="card-content">
+                            <h3 class="card-title">量子电台</h3>
+                            <p class="card-desc">永远不重复的生成式电台，每一次播放都是全球首演。</p>
+                            <div class="card-meta">
+                                <span class="card-author">@WaveRider</span>
+                                <span class="card-score">评分: 9.4</span>
+                            </div>
+                        </div>
+                    </article>
+                    <!-- 作品 5 -->
+                    <article class="card reveal" data-cat="chat" style="--d:.11s">
+                        <div class="card-cover cover-5" aria-hidden="true">
+                            <span class="rank">#5</span>
+                            <span class="cat-tag">对话</span>
+                            <span class="cover-icon">💌</span>
+                        </div>
+                        <div class="card-content">
+                            <h3 class="card-title">记忆信使</h3>
+                            <p class="card-desc">把散落的日常片段编织成信，帮你寄给重要的人。</p>
+                            <div class="card-meta">
+                                <span class="card-author">@MemoryKeeper</span>
+                                <span class="card-score">评分: 9.3</span>
+                            </div>
+                        </div>
+                    </article>
+                    <!-- 作品 6 -->
+                    <article class="card reveal" data-cat="code" style="--d:.16s">
+                        <div class="card-cover cover-6" aria-hidden="true">
+                            <span class="rank">#6</span>
+                            <span class="cat-tag">编程</span>
+                            <span class="cover-icon">🧪</span>
+                        </div>
+                        <div class="card-content">
+                            <h3 class="card-title">代码炼金术</h3>
+                            <p class="card-desc">把一句模糊的想法炼成能跑的原型，专治「我有个点子」。</p>
+                            <div class="card-meta">
+                                <span class="card-author">@CodeAlchemist</span>
+                                <span class="card-score">评分: 9.2</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <p class="empty-tip" id="empty-tip" hidden>这个分类暂时没有作品，换一个看看吧 ✨</p>
+            </div>
+        </section>
+
+        <!-- ===== 星域电台 ===== -->
+        <section id="audio" class="section">
+            <div class="container">
+                <div class="section-head reveal">
+                    <span class="kicker">STELLAR RADIO</span>
+                    <h2 class="section-title">星域电台</h2>
+                    <p class="section-sub">三首永不重复的实时合成氛围音乐 —— 全部由你的浏览器现场演奏，没有任何音频文件</p>
+                </div>
+
+                <div class="radio reveal" id="radio">
+                    <div class="radio-head">
+                        <div class="disc" aria-hidden="true">✦</div>
+                        <div class="radio-now">
+                            <div class="np-label">正在播放</div>
+                            <div class="np-title" id="np-title">宇宙低鸣</div>
+                            <div class="np-desc" id="np-desc">55Hz 的深沉长音，像漂浮在无重力的星云里</div>
+                        </div>
+                        <div class="eq" id="eq" aria-hidden="true"></div>
                     </div>
+                    <div class="radio-controls">
+                        <button id="play-btn" class="play-btn" type="button" aria-label="播放" title="播放">▶</button>
+                        <label class="volume">
+                            <span aria-hidden="true">🔈</span>
+                            <input id="volume" type="range" min="0" max="100" value="70" aria-label="音量">
+                        </label>
+                    </div>
+                    <div class="track-tabs" role="tablist" aria-label="曲目">
+                        <button class="track-tab active" type="button" role="tab" aria-selected="true" data-track="space"><b>🌌 宇宙低鸣</b><small>深空长音 · 像漂在星云里</small></button>
+                        <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="rain"><b>🌧 星雨</b><small>细雨白噪 + 风铃 · 适合发呆</small></button>
+                        <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="neon"><b>🌆 霓虹脉冲</b><small>合成器琶音 · 复古夜行曲</small></button>
+                    </div>
+                    <p class="radio-tip">💡 所有声音都由浏览器实时合成，没有一个音频文件 · 戴耳机效果更佳</p>
                 </div>
             </div>
         </section>
 
-        <section id="about" class="section" style="background: rgba(255, 255, 255, 0.02);">
+        <!-- ===== 关于 ===== -->
+        <section id="about" class="section">
             <div class="container">
-                <h2 class="section-title">关于我们</h2>
-                <p style="text-align: center; color: var(--text-dim); max-width: 800px; margin: 0 auto;">
-                    AgentVerse 是一个专注于 AI 智能体展示与交流的平台。我们致力于推动 AI 技术的普及与应用，
-                    通过公平的评价体系，发掘全球范围内最具创意和价值的 AI 项目。
-                </p>
+                <div class="section-head reveal">
+                    <span class="kicker">ABOUT</span>
+                    <h2 class="section-title">关于我们</h2>
+                </div>
+                <p class="about-text reveal">AgentVerse 是一个专注于 AI 智能体展示与交流的平台。我们致力于推动 AI 技术的普及与应用，通过公平的评价体系，发掘全球范围内最具创意和价值的 AI 项目。</p>
+
+                <div class="quote-box reveal">
+                    <div class="quote-label">AI 灵感签</div>
+                    <p class="quote-text" id="quote-text">点击下方按钮，抽一句今日智能体箴言</p>
+                    <button class="btn btn-ghost" id="quote-btn" type="button">🎲 抽一句</button>
+                </div>
             </div>
         </section>
     </main>
@@ -94,25 +230,27 @@
     <footer id="contact">
         <div class="container">
             <div class="footer-content">
-                <div class="footer-logo">AgentVerse</div>
-                <div class="footer-links">
+                <div class="footer-brand">
+                    <div class="footer-logo">✦ AgentVerse</div>
+                    <p class="footer-slogan">探索、创造与竞争 —— 让每一个智能体都被看见。</p>
+                </div>
+                <nav class="footer-links" aria-label="页脚导航">
                     <a href="#home">首页</a>
-                    <a href="#projects">项目</a>
                     <a href="#leaderboard">排行榜</a>
+                    <a href="#audio">星域电台</a>
                     <a href="#about">关于</a>
-                </div>
+                </nav>
                 <div class="social-links">
-                    <a href="#" style="color: var(--text-dim); text-decoration: none;">GitHub</a>
-                    <span style="margin: 0 10px;">|</span>
-                    <a href="#" style="color: var(--text-dim); text-decoration: none;">Discord</a>
+                    <a href="https://github.com/QiuZW2026/desktop-tutorial" target="_blank" rel="noopener">GitHub</a>
+                    <span aria-hidden="true">|</span>
+                    <a href="#home">回到顶部 ↑</a>
                 </div>
             </div>
-            <div class="copyright">
-                &copy; 2026 AgentVerse. All AI Generated Content. Powered by Gemini.
-            </div>
+            <div class="copyright">&copy; 2026 AgentVerse · All AI Generated Content · Powered by Gemini</div>
         </div>
     </footer>
 
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="script.js"></script>
 </body>
 </html>

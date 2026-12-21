@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>贪吃蛇 · AI 进化版 — AstroLab 互动实验室</title>
+    <meta name="description" content="经典贪吃蛇小游戏：方向键、WASD 或滑动屏幕控制，还可以切到「看 AI 玩」，看它自己寻路、绕圈保命。">
+    <meta name="theme-color" content="#060a17">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a17'/%3E%3Cpath d='M32 7L38.5 24.1L56.7 25L42.5 36.4L47.3 54L32 44L16.7 54L21.5 36.4L7.3 25L25.5 24.1Z' fill='%2300d4ff'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="game.css">
+    <style>
+        .sn-wrap { position: relative; width: min(92vw, 470px); }
+        .sn-canvas {
+            display: block;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: rgba(13, 20, 40, 0.82);
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            box-shadow: 0 26px 60px -20px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .sn-wrap .g-overlay { border-radius: 20px; }
+
+        /* ===== 方向键 ===== */
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 58px);
+            grid-template-rows: repeat(2, 58px);
+            gap: 8px;
+            margin-top: 16px;
+            justify-content: center;
+        }
+        .dpad-btn {
+            display: grid;
+            place-items: center;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: rgba(148, 163, 184, 0.08);
+            color: var(--text-dim);
+            font-size: 1.25rem;
+            font-family: inherit;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            transition: transform 0.15s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+        }
+        .dpad-btn:hover {
+            color: #a5f3fc;
+            border-color: rgba(0, 212, 255, 0.55);
+            background: rgba(0, 212, 255, 0.08);
+        }
+        .dpad-btn:active { transform: scale(0.93); }
+        .dpad-btn[data-dir="up"] { grid-column: 2; grid-row: 1; }
+        .dpad-btn[data-dir="left"] { grid-column: 1; grid-row: 2; }
+        .dpad-btn[data-dir="down"] { grid-column: 2; grid-row: 2; }
+        .dpad-btn[data-dir="right"] { grid-column: 3; grid-row: 2; }
+        @media (max-width: 480px) {
+            .sn-canvas { border-radius: 16px; }
+            .sn-wrap .g-overlay { border-radius: 16px; }
+            .dpad { grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 54px); gap: 7px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="g-bg" aria-hidden="true"></div>
+    <header class="g-top">
+        <a class="g-back" href="../index.html#arcade">← 返回大厅</a>
+        <a class="g-brand" href="../index.html"><span class="mark" aria-hidden="true">✦</span><span>Astro<span class="grad">Lab</span></span></a>
+        <span class="g-crumb">互动实验室</span>
+    </header>
+
+    <main class="g-main">
+        <div class="g-head">
+            <h1>🐍 贪吃蛇 <em>· AI 进化版</em></h1>
+            <p class="g-sub">吃掉苹果不断变长，别撞墙也别咬到自己；也可以一键切到「看 AI 玩」，看它自己寻路、绕圈保命。</p>
+        </div>
+
+        <div class="g-hud">
+            <div class="hud-box"><span>得分</span><b id="score">0</b></div>
+            <div class="hud-box"><span>最高分</span><b id="best">0</b></div>
+            <div class="hud-actions">
+                <button class="g-btn ghost" id="start-btn" type="button">▶ 开始</button>
+                <button class="g-btn ghost" id="ai-btn" type="button" aria-pressed="false">🤖 看 AI 玩</button>
+            </div>
+        </div>
+
+        <div class="g-stage">
+            <div class="sn-wrap">
+                <canvas id="board" class="sn-canvas" aria-label="贪吃蛇棋盘"></canvas>
+                <div class="g-overlay" id="overlay" hidden>
+                    <div class="ov-card">
+                        <h2 id="ov-title">准备好了吗？</h2>
+                        <p id="ov-sub"></p>
+                        <div class="ov-btns">
+                            <button class="g-btn" id="ov-primary" type="button">▶ 开始游戏</button>
+                            <button class="g-btn ghost" id="ov-second" type="button">🤖 看 AI 玩</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dpad" aria-label="方向控制">
+            <button class="dpad-btn" type="button" data-dir="up" aria-label="上">▲</button>
+            <button class="dpad-btn" type="button" data-dir="left" aria-label="左">◀</button>
+            <button class="dpad-btn" type="button" data-dir="down" aria-label="下">▼</button>
+            <button class="dpad-btn" type="button" data-dir="right" aria-label="右">▶</button>
+        </div>
+
+        <p class="g-status" id="status" hidden></p>
+
+        <div class="g-tips">
+            <span>⌨️ 方向键 / WASD 控制</span>
+            <span>📱 手机滑动屏幕或用方向键</span>
+            <span>🤖 AI 用寻路 + 洪水填充保命</span>
+        </div>
+    </main>
+
+    <footer class="g-foot">© 2026 AstroLab · 互动实验室 · <a href="../index.html#arcade">返回游戏大厅</a></footer>
+    <script src="snake.js"></script>
+</body>
+</html>

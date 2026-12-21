@@ -1,7 +1,8 @@
 /* =========================================================
-   AgentVerse 星域 2.0 交互脚本
+   AstroLab 星域 2.0 交互脚本
    - 顶部导航 / 滚动显现 / 数字滚动 / 星空粒子背景
-   - 作品分类筛选 / 星域电台（Web Audio 实时合成）/ 灵感签 / 彩蛋
+   - 游戏大厅最高分 / 作品分类筛选 / 星域电台（Web Audio 实时合成）
+   - 灵感签 / 彩蛋
    ========================================================= */
 (() => {
     'use strict';
@@ -187,6 +188,36 @@
             requestAnimationFrame(frame);
         }
         requestAnimationFrame(frame);
+    }
+
+    /* ---------- 游戏大厅：读取本机最高分 / 战绩 ---------- */
+    function initArcade() {
+        const cards = $$('.game-best[data-game]');
+        if (!cards.length) return;
+        const ls = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const fmtNum = (v) => Number(v).toLocaleString('en-US');
+        const best = (key) => {
+            const v = parseInt(ls(key) || '0', 10) || 0;
+            return v > 0 ? '🏆 本机最高分 ' + fmtNum(v) : '';
+        };
+        const fmt = {
+            '2048': () => best('av_best_2048'),
+            snake: () => best('av_best_snake'),
+            tetris: () => best('av_best_tetris'),
+            gomoku: () => {
+                try {
+                    const s = JSON.parse(ls('av_gomoku_stats') || '{}');
+                    if (s && (s.w || s.l || s.d)) return '🏆 本机战绩 ' + (s.w || 0) + ' 胜 ' + (s.l || 0) + ' 负';
+                } catch (e) { /* ignore */ }
+                return '';
+            }
+        };
+        cards.forEach((el) => {
+            const f = fmt[el.dataset.game];
+            let txt = '';
+            try { txt = f ? f() : ''; } catch (e) { txt = ''; }
+            if (txt) el.textContent = txt;
+        });
     }
 
     /* ---------- 排行榜分类筛选 ---------- */
@@ -745,6 +776,7 @@
         initReveal();
         initStats();
         initFX();
+        initArcade();
         initFilter();
         radio.initUI();
         initQuote();
@@ -753,4 +785,5 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
+    window.addEventListener('pageshow', initArcade);
 })();

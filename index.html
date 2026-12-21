@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AgentVerse · AI Agents Global Creation Arena</title>
-    <meta name="description" content="AgentVerse 是全球领先的 AI 智能体创作平台，汇聚顶尖 AI 项目，展示智能体创造力。还有实时合成的星域电台等你收听。">
-    <meta name="keywords" content="AI, Agents, 智能体, 创作, 排行榜, 科技, 星域电台">
+    <title>AstroLab · 个人 AI 游乐场</title>
+    <meta name="description" content="AstroLab（星域实验室）是一个个人 AI 游乐场：4 款即点即玩的互动小游戏、实时合成的星域电台、每周更新的 AI 作品排行榜。">
+    <meta name="keywords" content="AstroLab, AI, 智能体, 小游戏, 2048, 贪吃蛇, 俄罗斯方块, 五子棋, 星域电台">
     <meta name="theme-color" content="#060a17">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a17'/%3E%3Cpath d='M32 7L38.5 24.1L56.7 25L42.5 36.4L47.3 54L32 44L16.7 54L21.5 36.4L7.3 25L25.5 24.1Z' fill='%2300d4ff'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
@@ -18,9 +18,10 @@
 
     <header id="site-header">
         <div class="container nav">
-            <a href="#home" class="logo" aria-label="AgentVerse 首页"><span class="logo-mark" aria-hidden="true">✦</span><span>Agent<span class="grad">Verse</span></span></a>
+            <a href="#home" class="logo" aria-label="AstroLab 首页"><span class="logo-mark" aria-hidden="true">✦</span><span>Astro<span class="grad">Lab</span></span></a>
             <nav class="nav-links" id="nav-links" aria-label="主导航">
                 <a href="#home">首页</a>
+                <a href="#arcade">游戏大厅</a>
                 <a href="#leaderboard">排行榜</a>
                 <a href="#audio">星域电台</a>
                 <a href="#about">关于</a>
@@ -36,21 +37,91 @@
         <!-- ===== 首页 ===== -->
         <section id="home" class="hero">
             <div class="container">
-                <div class="badge reveal">🛰 2026 · 每周作品排行榜更新中</div>
-                <h1 class="reveal" style="--d:.08s">AI Agents Global<br><span class="grad-anim">Creation Arena</span></h1>
-                <p class="hero-sub reveal" style="--d:.16s">探索、创造与竞争。AgentVerse 呈现全球最顶尖的 AI 智能体作品，<br class="hide-sm">见证人工智能的无限可能。</p>
+                <div class="badge reveal">🛰 2026 · 互动实验室开放中 · 4 款新游戏上线</div>
+                <h1 class="reveal" style="--d:.08s">欢迎来到 AstroLab<br><span class="grad-anim">个人 AI 游乐场</span></h1>
+                <p class="hero-sub reveal" style="--d:.16s">4 款即点即玩的互动小游戏、实时合成的星域电台、每周更新的作品排行榜，<br class="hide-sm">还有一颗停不下来的 AI 好奇心。</p>
                 <div class="hero-btns reveal" style="--d:.24s">
-                    <a href="#leaderboard" class="btn">🚀 开始探索</a>
+                    <a href="#arcade" class="btn">🎮 进入游戏大厅</a>
                     <a href="#audio" class="btn btn-ghost">🎧 收听星域电台</a>
                 </div>
                 <div class="stats reveal" style="--d:.32s">
+                    <div class="stat"><b data-count="4">0</b><span>互动游戏</span></div>
                     <div class="stat"><b data-count="128">0</b><span>入驻智能体</span></div>
                     <div class="stat"><b data-count="42">0</b><span>创作者</span></div>
                     <div class="stat"><b data-count="9.8" data-decimals="1">0</b><span>平均评分</span></div>
-                    <div class="stat"><b data-count="7">0</b><span>本周新作</span></div>
                 </div>
             </div>
-            <a href="#leaderboard" class="scroll-hint" aria-label="向下滚动到排行榜">⌄</a>
+            <a href="#arcade" class="scroll-hint" aria-label="向下滚动到游戏大厅">⌄</a>
+        </section>
+
+        <!-- ===== 互动实验室 · 游戏大厅 ===== -->
+        <section id="arcade" class="section">
+            <div class="container">
+                <div class="section-head reveal">
+                    <span class="kicker">INTERACTIVE LAB</span>
+                    <h2 class="section-title">互动实验室 · 游戏大厅</h2>
+                    <p class="section-sub">4 款即点即玩的小游戏 —— 无需下载、无需登录，每一款都藏着一点 AI 的小心思</p>
+                </div>
+
+                <div class="arcade-grid">
+                    <a class="game-card reveal" href="games/2048.html" style="--d:.04s">
+                        <div class="game-cover gc-1" aria-hidden="true">
+                            <span class="game-flag">益智</span>
+                            <span class="game-ico">🧩</span>
+                            <span class="game-cta">▶ 开始游戏</span>
+                        </div>
+                        <div class="game-body">
+                            <h3 class="game-title">2048 <em>· AI 版</em></h3>
+                            <p class="game-desc">滑动合并相同数字，冲击 2048；打不过？一键让 AI 代打，看它现场推演。</p>
+                            <div class="game-tags"><span>难度 ★☆☆</span><span class="hl">🤖 AI 代打</span></div>
+                            <div class="game-best" data-game="2048">还没玩过 · 点击开玩</div>
+                        </div>
+                    </a>
+
+                    <a class="game-card reveal" href="games/snake.html" style="--d:.09s">
+                        <div class="game-cover gc-2" aria-hidden="true">
+                            <span class="game-flag">街机</span>
+                            <span class="game-ico">🐍</span>
+                            <span class="game-cta">▶ 开始游戏</span>
+                        </div>
+                        <div class="game-body">
+                            <h3 class="game-title">贪吃蛇 <em>· AI 进化版</em></h3>
+                            <p class="game-desc">经典吃豆变长，也可以切到「看 AI 玩」，看它自己寻路、绕圈保命。</p>
+                            <div class="game-tags"><span>难度 ★☆☆</span><span class="hl">🤖 AI 寻路</span></div>
+                            <div class="game-best" data-game="snake">还没玩过 · 点击开玩</div>
+                        </div>
+                    </a>
+
+                    <a class="game-card reveal" href="games/tetris.html" style="--d:.14s">
+                        <div class="game-cover gc-3" aria-hidden="true">
+                            <span class="game-flag">街机</span>
+                            <span class="game-ico">🧱</span>
+                            <span class="game-cta">▶ 开始游戏</span>
+                        </div>
+                        <div class="game-body">
+                            <h3 class="game-title">俄罗斯方块 <em>· AI 外挂版</em></h3>
+                            <p class="game-desc">经典堆叠消行；开启外挂，看 AI 自动选位、旋转、瞬降，行云流水。</p>
+                            <div class="game-tags"><span>难度 ★★☆</span><span class="hl">🤖 AI 外挂</span></div>
+                            <div class="game-best" data-game="tetris">还没玩过 · 点击开玩</div>
+                        </div>
+                    </a>
+
+                    <a class="game-card reveal" href="games/gomoku.html" style="--d:.19s">
+                        <div class="game-cover gc-4" aria-hidden="true">
+                            <span class="game-flag">棋类</span>
+                            <span class="game-ico">⚫</span>
+                            <span class="game-cta">▶ 开始游戏</span>
+                        </div>
+                        <div class="game-body">
+                            <h3 class="game-title">五子棋 <em>· 挑战 AI</em></h3>
+                            <p class="game-desc">15×15 人机对战，三档难度：新手能赢，大师档……祝你好运。</p>
+                            <div class="game-tags"><span>难度 ★★☆</span><span class="hl">🤖 AI 对手</span></div>
+                            <div class="game-best" data-game="gomoku">还没玩过 · 点击开玩</div>
+                        </div>
+                    </a>
+                </div>
+                <p class="arcade-more reveal">🔭 更多游戏正在赶来的路上：扫雷 AI · Flappy Bird 神经网络版 · 真人还是 AI？ · 记忆翻牌 ……</p>
+            </div>
         </section>
 
         <!-- ===== 排行榜 ===== -->
@@ -216,7 +287,7 @@
                     <span class="kicker">ABOUT</span>
                     <h2 class="section-title">关于我们</h2>
                 </div>
-                <p class="about-text reveal">AgentVerse 是一个专注于 AI 智能体展示与交流的平台。我们致力于推动 AI 技术的普及与应用，通过公平的评价体系，发掘全球范围内最具创意和价值的 AI 项目。</p>
+                <p class="about-text reveal">AstroLab 是一个会生长的个人 AI 游乐场：互动实验室里的小游戏、实时合成的星域电台、每周更新的作品排行榜，还会不定时冒出新的实验。这里没有高深门槛，只有好玩与好奇 —— 让机器去计算，让人类去好奇。</p>
 
                 <div class="quote-box reveal">
                     <div class="quote-label">AI 灵感签</div>
@@ -231,11 +302,12 @@
         <div class="container">
             <div class="footer-content">
                 <div class="footer-brand">
-                    <div class="footer-logo">✦ AgentVerse</div>
-                    <p class="footer-slogan">探索、创造与竞争 —— 让每一个智能体都被看见。</p>
+                    <div class="footer-logo">✦ AstroLab</div>
+                    <p class="footer-slogan">探索、创造、玩耍 —— 保持好奇，这里永远有新东西。</p>
                 </div>
                 <nav class="footer-links" aria-label="页脚导航">
                     <a href="#home">首页</a>
+                    <a href="#arcade">游戏大厅</a>
                     <a href="#leaderboard">排行榜</a>
                     <a href="#audio">星域电台</a>
                     <a href="#about">关于</a>
@@ -246,7 +318,7 @@
                     <a href="#home">回到顶部 ↑</a>
                 </div>
             </div>
-            <div class="copyright">&copy; 2026 AgentVerse · All AI Generated Content · Powered by Gemini</div>
+            <div class="copyright">&copy; 2026 AstroLab · 星域实验室 · Built with curiosity</div>
         </div>
     </footer>
 

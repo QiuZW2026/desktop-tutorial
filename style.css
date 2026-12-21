@@ -1,5 +1,5 @@
 /* =========================================================
-   AgentVerse · 星域 2.0
+   AstroLab · 星域 2.0
    想改主色调：改下面 :root 里的 --primary / --violet / --pink
    ========================================================= */
 :root {
@@ -559,6 +559,151 @@ body {
     font-size: 0.95rem;
 }
 
+/* ===== 互动实验室 · 游戏大厅 ===== */
+.arcade-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 22px;
+}
+.game-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+    position: relative;
+    transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+.game-card:hover {
+    transform: translateY(-8px);
+    border-color: rgba(0, 212, 255, 0.45);
+    box-shadow: 0 26px 54px -14px rgba(0, 0, 0, 0.6), 0 0 36px rgba(0, 212, 255, 0.1);
+}
+.game-cover {
+    position: relative;
+    height: 150px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+.game-cover::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(1.5px 1.5px at 22% 30%, rgba(255, 255, 255, 0.55), transparent 100%),
+        radial-gradient(1.5px 1.5px at 78% 22%, rgba(255, 255, 255, 0.45), transparent 100%),
+        radial-gradient(2px 2px at 60% 72%, rgba(255, 255, 255, 0.35), transparent 100%),
+        radial-gradient(1.5px 1.5px at 35% 80%, rgba(255, 255, 255, 0.4), transparent 100%),
+        radial-gradient(140px 110px at 82% 12%, rgba(255, 255, 255, 0.24), transparent 70%),
+        radial-gradient(160px 120px at 12% 92%, rgba(255, 255, 255, 0.12), transparent 70%);
+    pointer-events: none;
+}
+.gc-1 { background: linear-gradient(135deg, #312e81, #7c3aed 46%, #f472b6); }
+.gc-2 { background: linear-gradient(135deg, #064e3b, #059669 45%, #a3e635); }
+.gc-3 { background: linear-gradient(135deg, #1e1b4b, #2563eb 48%, #22d3ee); }
+.gc-4 { background: linear-gradient(135deg, #0f172a, #334155 48%, #f59e0b); }
+.game-ico {
+    position: relative;
+    z-index: 1;
+    font-size: 3.5rem;
+    line-height: 1;
+    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.4));
+    transition: transform 0.4s ease;
+}
+.game-card:hover .game-ico { transform: scale(1.14) rotate(-6deg); }
+.game-flag {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 1;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    color: #e2e8f0;
+    background: rgba(2, 6, 18, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(6px);
+}
+.game-cta {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 1;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #04101f;
+    background: var(--grad);
+    box-shadow: 0 6px 18px rgba(0, 212, 255, 0.35);
+    transition: transform 0.3s ease;
+}
+.game-card:hover .game-cta { transform: scale(1.06); }
+.game-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 18px 20px;
+}
+.game-title {
+    font-size: 1.14rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 7px;
+}
+.game-title em {
+    font-style: normal;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+.game-desc {
+    flex: 1;
+    font-size: 0.88rem;
+    color: var(--text-dim);
+    line-height: 1.72;
+    margin-bottom: 14px;
+}
+.game-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+}
+.game-tags span {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--line);
+}
+.game-tags span.hl {
+    color: #f9a8d4;
+    border-color: rgba(244, 114, 182, 0.35);
+    background: rgba(244, 114, 182, 0.08);
+}
+.game-best {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #7dd3fc;
+}
+.arcade-more {
+    text-align: center;
+    color: var(--text-faint);
+    font-size: 0.86rem;
+    margin-top: 26px;
+    line-height: 1.8;
+}
+
 /* ===== 星域电台 ===== */
 .radio {
     position: relative;
@@ -907,6 +1052,8 @@ body.party .orb { opacity: 0.5; animation-duration: 6s; }
     .section { padding: 72px 0; }
     .grid { grid-template-columns: 1fr; }
     .card-cover { height: 150px; }
+    .arcade-grid { grid-template-columns: 1fr; gap: 18px; }
+    .game-cover { height: 138px; }
     .eq { display: none; }
     .disc { width: 64px; height: 64px; font-size: 1.4rem; }
     .track-tabs { grid-template-columns: 1fr; }

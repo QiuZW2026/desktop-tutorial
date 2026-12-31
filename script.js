@@ -1,6 +1,7 @@
 /* =========================================================
    足迹地图 · 交互脚本
    - 彩色中国地图（省份数据见 map-data.js）/ 示例记忆卡
+   - 定位、地图选点、照片/录音/标签记录（存本机，见 store.js 适配层）
    - 角落口袋抽屉：游戏角 / 收音机（Web Audio 实时合成 + 实时频谱）
    ========================================================= */
 (() => {
@@ -63,7 +64,144 @@
     }
 
     /* =========================================================
-       足迹地图：彩色中国地图 + 示例记忆卡
+       地图投影：经纬度 <-> 地图坐标（Albers 等积圆锥，与 map-data.js 对齐）
+       ========================================================= */
+    const PROJ = { lon0: 105, lat0: 36, lat1: 25, lat2: 47, scale: 1284.7358136, xmin: -0.4110712, ymin: -0.325674, pad: 14 };
+    const D2R = Math.PI / 180;
+    const R2D = 180 / Math.PI;
+    const PROJ_N = (Math.sin(PROJ.lat1 * D2R) + Math.sin(PROJ.lat2 * D2R)) / 2;
+    const PROJ_C = Math.cos(PROJ.lat1 * D2R) * Math.cos(PROJ.lat1 * D2R) + 2 * PROJ_N * Math.sin(PROJ.lat1 * D2R);
+    const PROJ_RHO0 = Math.sqrt(PROJ_C - 2 * PROJ_N * Math.sin(PROJ.lat0 * D2R)) / PROJ_N;
+
+    function project(lon, lat) {
+        const rho = Math.sqrt(PROJ_C - 2 * PROJ_N * Math.sin(lat * D2R)) / PROJ_N;
+        const th = PROJ_N * (lon - PROJ.lon0) * D2R;
+        return [
+            (rho * Math.sin(th) - PROJ.xmin) * PROJ.scale + PROJ.pad,
+            (rho * Math.cos(th) - PROJ_RHO0 - PROJ.ymin) * PROJ.scale + PROJ.pad
+        ];
+    }
+
+    function unproject(x, y) {
+        const ax = (x - PROJ.pad) / PROJ.scale + PROJ.xmin;
+        const ay = (y - PROJ.pad) / PROJ.scale + PROJ.ymin;
+        const th = Math.atan2(ax, ay + PROJ_RHO0);
+        const rho = Math.sqrt(ax * ax + (ay + PROJ_RHO0) * (ay + PROJ_RHO0));
+        const lat = Math.asin((PROJ_C - (rho * PROJ_N) * (rho * PROJ_N)) / (2 * PROJ_N)) * R2D;
+        const lon = PROJ.lon0 + th / PROJ_N * R2D;
+        return [lon, lat];
+    }
+
+    /* ---------- 省份轮廓（用于点击选点 / 逆地理） ---------- */
+    function parseRings(d) {
+        const rings = [];
+        String(d || '').split('M').forEach((seg) => {
+            const toks = seg.replace(/[Zz]/g, '').trim().split(/[\s,]+/).filter(Boolean);
+            const pts = [];
+            for (let i = 0; i + 1 < toks.length; i += 2) {
+                const x = Number(toks[i]);
+                const y = Number(toks[i + 1]);
+                if (isFinite(x) && isFinite(y)) pts.push([x, y]);
+            }
+            if (pts.length >= 3) rings.push(pts);
+        });
+        return rings;
+    }
+
+    function pointInRings(px, py, rings) {
+        let inside = false;
+        for (let r = 0; r < rings.length; r++) {
+            const pts = rings[r];
+            for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                const xi = pts[i][0], yi = pts[i][1];
+                const xj = pts[j][0], yj = pts[j][1];
+                if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    /* ---------- 地名识别：最近城市 + 省份 ---------- */
+    const CITY_LIST = [
+        ['北京', 116.407, 39.904], ['天津', 117.200, 39.084], ['上海', 121.474, 31.230], ['重庆', 106.551, 29.563],
+        ['石家庄', 114.514, 38.042], ['太原', 112.549, 37.857], ['呼和浩特', 111.749, 40.842], ['沈阳', 123.431, 41.806],
+        ['长春', 125.323, 43.817], ['哈尔滨', 126.642, 45.757], ['南京', 118.797, 32.060], ['杭州', 120.155, 30.274],
+        ['合肥', 117.283, 31.861], ['福州', 119.296, 26.074], ['南昌', 115.858, 28.683], ['济南', 117.000, 36.651],
+        ['郑州', 113.625, 34.746], ['武汉', 114.305, 30.593], ['长沙', 112.938, 28.228], ['广州', 113.264, 23.129],
+        ['南宁', 108.366, 22.817], ['海口', 110.199, 20.044], ['成都', 104.066, 30.658], ['贵阳', 106.630, 26.647],
+        ['昆明', 102.712, 25.040], ['拉萨', 91.132, 29.660], ['西安', 108.940, 34.265], ['兰州', 103.834, 36.061],
+        ['西宁', 101.778, 36.617], ['银川', 106.230, 38.487], ['乌鲁木齐', 87.618, 43.793], ['香港', 114.169, 22.319],
+        ['澳门', 113.543, 22.187], ['台北', 121.565, 25.033], ['三亚', 109.512, 18.253], ['桂林', 110.290, 25.274],
+        ['丽江', 100.227, 26.856], ['大理', 100.267, 25.606], ['厦门', 118.089, 24.480], ['青岛', 120.383, 36.067],
+        ['大连', 121.615, 38.914], ['喀什', 75.990, 39.470], ['敦煌', 94.662, 40.142], ['张家界', 110.479, 29.117],
+        ['黄山', 118.338, 29.715], ['苏州', 120.585, 31.299], ['洛阳', 112.454, 34.619], ['景洪', 100.797, 22.001],
+        ['秦皇岛', 119.600, 39.935], ['威海', 122.120, 37.513], ['延吉', 129.509, 42.891], ['日喀则', 88.885, 29.267]
+    ];
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+        const t = Math.PI / 180;
+        const dLat = (lat2 - lat1) * t;
+        const dLon = (lon2 - lon1) * t;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function nearestCity(lat, lon) {
+        let name = '';
+        let km = Infinity;
+        for (let i = 0; i < CITY_LIST.length; i++) {
+            const c = CITY_LIST[i];
+            const d = haversineKm(lat, lon, c[2], c[1]);
+            if (d < km) { km = d; name = c[0]; }
+        }
+        return { name, km };
+    }
+
+    function fmtLatLon(lat, lon) {
+        return Math.abs(lat).toFixed(2) + '°' + (lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(lon).toFixed(2) + '°' + (lon >= 0 ? 'E' : 'W');
+    }
+
+    /* ---------- 通用小工具 ---------- */
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function nowLocalValue() {
+        const d = new Date();
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+
+    function formatTimeText(v) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(v || '');
+        if (m) return m[1] + '.' + m[2] + '.' + m[3] + ' ' + m[4] + ':' + m[5];
+        const d = v ? new Date(v) : new Date();
+        if (isNaN(d.getTime())) return formatTimeText('');
+        return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+
+    function fmtDur(sec) {
+        sec = Math.max(0, Math.round(Number(sec) || 0));
+        return Math.floor(sec / 60) + ':' + pad2(sec % 60);
+    }
+
+    function hashStr(str) {
+        let h = 0;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return h;
+    }
+
+    function newId() {
+        try {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+        } catch (e) { /* ignore */ }
+        return 'fp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    const PALETTE = ['#7C4DFF', '#2F6BFF', '#FFB81F', '#FF4B4B', '#FF7A1A', '#25C685', '#22B8E6', '#FF5FA8'];
+    const EMOJIS = ['📍', '✨', '🏞️', '🍜', '🏮', '🐼', '🌊', '🌸', '🎒', '🎉', '❄️', '🌅'];
+    const PRESET_TAGS = ['美食', '风景', '城市', '自然', '海边', '山野', '夜景', '徒步', '朋友', '家人', '独行', '纪念日', '放松', '咖啡', '博物馆', '日出日落'];
+
+    /* =========================================================
+       足迹地图：地图 + 我的足迹 + 编辑/查看弹窗
        ========================================================= */
     const DEMO_PINS = [
         { city: '北京', prov: '北京市', emoji: '🏮', title: '胡同里的第一场雪', place: '北京 · 东城区', time: '2026.01.18 14:20', desc: '下雪的午后，胡同口飘着糖炒栗子的味道。房东阿姨说，这是今年最像冬天的一天。', dur: '0:12', g: ['#8B5CF6', '#FF5FA8'] },
@@ -75,150 +213,1155 @@
         { city: '广州', prov: '广东省', emoji: '🍵', title: '一盅两件的早茶', place: '广东 · 广州', time: '2026.08.09 08:40', desc: '虾饺、凤爪、流沙包，一壶普洱喝到中午。阿姨说，慢慢饮啦。', dur: '0:10', g: ['#FF7A1A', '#FFB81F'] }
     ];
 
-    function initMap() {
+    function initFootprintApp() {
+        const store = window.FootprintStore || null;
         const stage = $('#map-stage');
         const data = window.CHINA_MAP;
-        if (!stage || !data) return;
-
-        const NS = 'http://www.w3.org/2000/svg';
-        const mk = (tag, attrs) => {
-            const el = document.createElementNS(NS, tag);
-            if (attrs) Object.keys(attrs).forEach((k) => el.setAttribute(k, attrs[k]));
-            return el;
-        };
-
-        const svg = mk('svg', {
-            viewBox: '0 0 ' + data.w + ' ' + data.h,
-            id: 'china-map',
-            role: 'img',
-            'aria-label': '中国地图：点击省份查看，点击彩色圆点打开示例记忆卡'
-        });
-
-        const gProv = mk('g');
-        data.provinces.forEach((p) => {
-            const g = mk('g', { 'class': 'prov' });
-            g.dataset.id = p.id;
-            g.dataset.name = p.name;
-            g.dataset.short = p.short;
-            const path = mk('path', { d: p.d, fill: p.color, 'fill-rule': 'evenodd' });
-            g.appendChild(path);
-            gProv.appendChild(g);
-        });
-        svg.appendChild(gProv);
-
-        /* 南海诸岛插图 */
-        const inset = data.inset;
-        const ig = mk('g', { 'class': 'inset-box', transform: 'translate(' + (data.w - inset.w - 10) + ',' + (data.h - inset.h - 10) + ')' });
-        ig.appendChild(mk('rect', { 'class': 'inset-bg', x: 0, y: 0, width: inset.w, height: inset.h, rx: 8 }));
-        inset.frame.forEach((d) => ig.appendChild(mk('path', { 'class': 'inset-jd', d: d })));
-        inset.dots.forEach((pt) => ig.appendChild(mk('circle', { 'class': 'inset-dot', cx: pt[0], cy: pt[1], r: 1.3 })));
-        const label = mk('text', { 'class': 'inset-label', x: inset.w / 2, y: inset.h - 6, 'text-anchor': 'middle' });
-        label.textContent = '南海诸岛';
-        ig.appendChild(label);
-        svg.appendChild(ig);
-
-        stage.appendChild(svg);
-
-        /* 示例记忆点图层 */
-        const layer = document.createElement('div');
-        layer.className = 'pin-layer';
-        layer.style.position = 'absolute';
-        layer.style.inset = '0';
-        stage.appendChild(layer);
-
-        const provPins = {};
-        const pinEls = [];
-        DEMO_PINS.forEach((pin, i) => {
-            const xy = data.cities[pin.city];
-            if (!xy) return;
-            provPins[pin.prov] = (provPins[pin.prov] || 0) + 1;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'map-pin';
-            btn.style.left = (xy[0] / data.w * 100) + '%';
-            btn.style.top = (xy[1] / data.h * 100) + '%';
-            btn.style.animationDelay = (0.15 + i * 0.08) + 's';
-            btn.setAttribute('aria-label', '示例记忆：' + pin.title);
-            btn.innerHTML = '<span class="pin-pulse"></span><span class="pin-bubble" style="background:' + pin.g[0] + '">' + pin.emoji + '</span>';
-            layer.appendChild(btn);
-            pinEls.push({ btn: btn, pin: pin });
-        });
-
-        const provEls = $$('.prov', svg);
+        const memoryModal = $('#memory-modal');
+        const editorModal = $('#editor-modal');
+        const confirmModal = $('#confirm-modal');
+        const photoModal = $('#photo-modal');
         const tooltip = $('#map-tooltip');
         const picked = $('#prov-picked');
-        const wrap = tooltip ? tooltip.parentElement : null;
-        const memoryModal = $('#memory-modal');
+        const statEl = $('#map-stat');
+        const pickBar = $('#pick-bar');
 
-        function provShort(name) {
-            const g = provEls.find((el) => el.dataset.name === name);
-            return g ? g.dataset.short : name;
+        let svg = null;
+        let pinLayer = null;
+        let provEls = [];
+        let provList = [];
+        let demoPins = [];
+        let userPinEls = [];
+        const userRecords = [];
+        let pickMode = false;
+        let confirmRec = null;
+        const memoryState = { kind: null, btn: null, urls: [], rec: null };
+        let editorBound = false;
+
+        /* ---------- 地图构建 ---------- */
+        if (stage && data) {
+            const NS = 'http://www.w3.org/2000/svg';
+            const mk = (tag, attrs) => {
+                const el = document.createElementNS(NS, tag);
+                if (attrs) Object.keys(attrs).forEach((k) => el.setAttribute(k, attrs[k]));
+                return el;
+            };
+
+            svg = mk('svg', {
+                viewBox: '0 0 ' + data.w + ' ' + data.h,
+                id: 'china-map',
+                role: 'img',
+                'aria-label': '中国地图：点击省份查看，点击彩色圆点打开记忆卡'
+            });
+
+            const gProv = mk('g');
+            provList = data.provinces.map((p) => {
+                const g = mk('g', { 'class': 'prov' });
+                g.dataset.id = p.id;
+                g.dataset.name = p.name;
+                g.dataset.short = p.short;
+                const path = mk('path', { d: p.d, fill: p.color, 'fill-rule': 'evenodd' });
+                g.appendChild(path);
+                gProv.appendChild(g);
+                return { name: p.name, short: p.short, rings: parseRings(p.d) };
+            });
+            svg.appendChild(gProv);
+
+            /* 南海诸岛插图 */
+            const inset = data.inset;
+            const ig = mk('g', { 'class': 'inset-box', transform: 'translate(' + (data.w - inset.w - 10) + ',' + (data.h - inset.h - 10) + ')' });
+            ig.appendChild(mk('rect', { 'class': 'inset-bg', x: 0, y: 0, width: inset.w, height: inset.h, rx: 8 }));
+            inset.frame.forEach((d) => ig.appendChild(mk('path', { 'class': 'inset-jd', d: d })));
+            inset.dots.forEach((pt) => ig.appendChild(mk('circle', { 'class': 'inset-dot', cx: pt[0], cy: pt[1], r: 1.3 })));
+            const label = mk('text', { 'class': 'inset-label', x: inset.w / 2, y: inset.h - 6, 'text-anchor': 'middle' });
+            label.textContent = '南海诸岛';
+            ig.appendChild(label);
+            svg.appendChild(ig);
+
+            stage.appendChild(svg);
+
+            /* 记忆点图层 */
+            pinLayer = document.createElement('div');
+            pinLayer.className = 'pin-layer';
+            pinLayer.style.position = 'absolute';
+            pinLayer.style.inset = '0';
+            stage.appendChild(pinLayer);
+
+            /* 示例记忆点 */
+            DEMO_PINS.forEach((pin, i) => {
+                const xy = data.cities[pin.city];
+                if (!xy) return;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'map-pin demo';
+                btn.style.left = (xy[0] / data.w * 100) + '%';
+                btn.style.top = (xy[1] / data.h * 100) + '%';
+                btn.style.animationDelay = (0.15 + i * 0.08) + 's';
+                btn.setAttribute('aria-label', '示例记忆：' + pin.title);
+                btn.innerHTML = '<span class="pin-pulse"></span><span class="pin-bubble" style="background:' + pin.g[0] + '">' + pin.emoji + '</span>';
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (pickMode) return;
+                    selectProvince(pin.prov);
+                    openMemoryCard('demo', pin, btn);
+                });
+                pinLayer.appendChild(btn);
+                demoPins.push({ el: btn, pin });
+            });
+
+            provEls = $$('.prov', svg);
+
+            const wrap = tooltip ? tooltip.parentElement : null;
+
+            provEls.forEach((g) => {
+                g.addEventListener('mousemove', (e) => {
+                    if (!tooltip || !wrap || pickMode) return;
+                    const c = countsFor(g.dataset.name);
+                    const bits = [];
+                    if (c.mine) bits.push('我的 ' + c.mine + ' 个');
+                    if (c.demo) bits.push('示例 ' + c.demo + ' 个');
+                    tooltip.innerHTML = g.dataset.short + '<small>' + (bits.length ? bits.join(' · ') : '还没点亮') + '</small>';
+                    tooltip.hidden = false;
+                    const r = wrap.getBoundingClientRect();
+                    tooltip.style.left = (e.clientX - r.left) + 'px';
+                    tooltip.style.top = (e.clientY - r.top) + 'px';
+                });
+                g.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
+            });
+
+            svg.addEventListener('click', (e) => {
+                if (pickMode) {
+                    const pt = svgPointFromEvent(e);
+                    if (!pt) return;
+                    const prov = provinceAt(pt[0], pt[1]);
+                    if (!prov) { toast('点到海里啦，点陆地上的省份试试 🌊', 2400); return; }
+                    const ll = unproject(pt[0], pt[1]);
+                    finishPick(ll[1], ll[0]);
+                    return;
+                }
+                const g = e.target && e.target.closest ? e.target.closest('.prov') : null;
+                if (g) selectProvince(g.dataset.name);
+            });
+
+            svg.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
+        }
+
+        /* ---------- 位置识别 / 选中状态 ---------- */
+        function describeLocation(lat, lon) {
+            const xy = project(lon, lat);
+            let prov = null;
+            for (let i = 0; i < provList.length; i++) {
+                if (pointInRings(xy[0], xy[1], provList[i].rings)) { prov = provList[i]; break; }
+            }
+            const near = nearestCity(lat, lon);
+            if (prov) {
+                let place;
+                if (near.name === prov.short) place = prov.short;
+                else if (near.km <= 80) place = prov.short + ' · ' + near.name + (near.km > 12 ? '附近' : '');
+                else place = prov.name;
+                return { prov: prov.name, provShort: prov.short, place, x: xy[0], y: xy[1] };
+            }
+            return { prov: '', provShort: '', place: fmtLatLon(lat, lon), x: xy[0], y: xy[1] };
+        }
+
+        function countsFor(name) {
+            let demo = 0;
+            let mine = 0;
+            demoPins.forEach((o) => { if (o.pin.prov === name) demo++; });
+            userRecords.forEach((r) => { if (r.prov === name) mine++; });
+            return { demo, mine };
         }
 
         function selectProvince(name) {
             provEls.forEach((g) => g.classList.toggle('active', g.dataset.name === name));
-            const count = provPins[name] || 0;
-            if (picked) {
-                picked.textContent = '当前选中：' + provShort(name) + (count ? ' · 示例记忆 ' + count + ' 个' : ' · 还没点亮 🌱');
+            const g = provEls.find((el) => el.dataset.name === name);
+            const short = g ? g.dataset.short : name;
+            const c = countsFor(name);
+            const bits = [];
+            if (c.mine) bits.push('我的足迹 ' + c.mine + ' 个');
+            if (c.demo) bits.push('示例记忆 ' + c.demo + ' 个');
+            if (picked) picked.textContent = '当前选中：' + short + (bits.length ? ' · ' + bits.join(' · ') : ' · 还没点亮 🌱');
+        }
+
+        function updateMapUI() {
+            const lit = {};
+            userRecords.forEach((r) => { if (r.prov) lit[r.prov] = (lit[r.prov] || 0) + 1; });
+            provEls.forEach((g) => g.classList.toggle('lit', !!lit[g.dataset.name]));
+            const litCount = Object.keys(lit).length;
+            if (statEl) statEl.textContent = '🦶 我的足迹 ' + userRecords.length + ' 个' + (litCount ? ' · 点亮 ' + litCount + ' 省' : '');
+            const active = provEls.find((g) => g.classList.contains('active'));
+            if (active) selectProvince(active.dataset.name);
+        }
+
+        function svgPointFromEvent(e) {
+            if (!svg || !data) return null;
+            const r = svg.getBoundingClientRect();
+            if (!r.width || !r.height) return null;
+            return [
+                (e.clientX - r.left) / r.width * data.w,
+                (e.clientY - r.top) / r.height * data.h
+            ];
+        }
+
+        function provinceAt(x, y) {
+            for (let i = 0; i < provList.length; i++) {
+                if (pointInRings(x, y, provList[i].rings)) return provList[i];
             }
+            return null;
+        }
+
+        /* ---------- 我的足迹：渲染 / 刷新 ---------- */
+        function renderUserPins() {
+            userPinEls.forEach((o) => o.el.remove());
+            userPinEls = [];
+            if (pinLayer && data) {
+                userRecords.forEach((rec, i) => {
+                    if (typeof rec.lat !== 'number' || typeof rec.lon !== 'number') return;
+                    const xy = project(rec.lon, rec.lat);
+                    if (xy[0] < 0 || xy[0] > data.w || xy[1] < 0 || xy[1] > data.h) return;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'map-pin user';
+                    btn.style.left = (xy[0] / data.w * 100) + '%';
+                    btn.style.top = (xy[1] / data.h * 100) + '%';
+                    btn.style.animationDelay = (0.05 + i * 0.05) + 's';
+                    btn.setAttribute('aria-label', '我的足迹：' + (rec.title || '未命名足迹'));
+                    btn.innerHTML = '<span class="pin-pulse"></span><span class="pin-bubble"></span><span class="pin-star" aria-hidden="true">⭐</span>';
+                    const bubble = btn.querySelector('.pin-bubble');
+                    bubble.style.background = PALETTE[hashStr(rec.id) % PALETTE.length];
+                    bubble.textContent = String(rec.emoji || '📍').slice(0, 8);
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (pickMode) return;
+                        selectProvince(rec.prov);
+                        openMemoryCard('mine', rec, btn);
+                    });
+                    pinLayer.appendChild(btn);
+                    userPinEls.push({ el: btn, rec });
+                });
+            }
+            updateMapUI();
+        }
+
+        async function reloadRecords() {
+            let all = [];
+            if (store) {
+                try { all = await store.list(); } catch (e) { all = []; }
+            }
+            userRecords.length = 0;
+            (Array.isArray(all) ? all : []).forEach((r) => { if (r && r.id) userRecords.push(r); });
+            renderUserPins();
+        }
+
+        /* ---------- 记忆卡弹窗 ---------- */
+        const memEmoji = $('#memory-emoji');
+        const memBadge = $('#memory-badge');
+        const memTitle = $('#memory-title');
+        const memPlace = $('#memory-place');
+        const memTime = $('#memory-time');
+        const memDesc = $('#memory-desc');
+        const memTags = $('#memory-tags');
+        const memPhotos = $('#memory-photos');
+        const memAudioDemo = $('#memory-audio-demo');
+        const memDur = $('#memory-dur');
+        const memAudioReal = $('#memory-audio-real');
+        const memAudioEl = $('#memory-audio-el');
+        const memNote = $('#memory-note');
+        const memActions = $('#memory-actions');
+        const memCover = $('#memory-cover');
+        const DEMO_NOTE = memNote ? memNote.textContent : '';
+
+        function clearMemoryUrls() {
+            memoryState.urls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } });
+            memoryState.urls = [];
         }
 
         function clearPinActive() {
-            pinEls.forEach((o) => o.btn.classList.remove('active'));
+            if (memoryState.btn) {
+                memoryState.btn.classList.remove('active');
+                memoryState.btn = null;
+            }
         }
 
-        function openMemory(pin, btn) {
+        function openMemoryCard(kind, item, btn) {
             if (!memoryModal) return;
+            closePhoto();
+            if (memAudioEl) {
+                try { memAudioEl.pause(); } catch (e) { /* ignore */ }
+                memAudioEl.removeAttribute('src');
+                try { memAudioEl.load(); } catch (e) { /* ignore */ }
+            }
+            clearMemoryUrls();
             clearPinActive();
-            if (btn) btn.classList.add('active');
-            $('#memory-emoji').textContent = pin.emoji;
-            $('#memory-title').textContent = pin.title;
-            $('#memory-place').textContent = '📍 ' + pin.place;
-            $('#memory-time').textContent = '🕒 ' + pin.time;
-            $('#memory-desc').textContent = pin.desc;
-            $('#memory-dur').textContent = pin.dur;
-            const cover = $('#memory-cover');
-            cover.style.setProperty('--g1', pin.g[0]);
-            cover.style.setProperty('--g2', pin.g[1]);
+            if (btn) {
+                btn.classList.add('active');
+                memoryState.btn = btn;
+            }
+            const isMine = kind === 'mine';
+            memoryState.kind = kind;
+            memoryState.rec = isMine ? item : null;
+            if (item.prov) selectProvince(item.prov);
+
+            if (memEmoji) memEmoji.textContent = item.emoji || '📍';
+            if (memBadge) memBadge.textContent = isMine ? '我的足迹' : '示例记忆';
+            if (memTitle) memTitle.textContent = item.title || '未命名足迹';
+            if (memPlace) memPlace.textContent = '📍 ' + (item.place || '未知地点');
+            if (memTime) memTime.textContent = '🕒 ' + (isMine ? (item.timeText || formatTimeText(item.timeVal)) : item.time);
+            if (memDesc) {
+                memDesc.textContent = item.desc || '';
+                memDesc.hidden = !item.desc;
+            }
+            if (memCover) {
+                const g1 = isMine ? PALETTE[hashStr(item.id) % PALETTE.length] : item.g[0];
+                const g2 = isMine ? PALETTE[(hashStr(item.id) + 3) % PALETTE.length] : item.g[1];
+                memCover.style.setProperty('--g1', g1);
+                memCover.style.setProperty('--g2', g2);
+            }
+
+            if (memTags) {
+                const tags = isMine && Array.isArray(item.tags) ? item.tags : [];
+                memTags.innerHTML = '';
+                tags.forEach((t) => {
+                    const s = document.createElement('span');
+                    s.className = 'chip-tag';
+                    s.textContent = '#' + t;
+                    memTags.appendChild(s);
+                });
+                memTags.hidden = tags.length === 0;
+            }
+
+            if (memPhotos) {
+                memPhotos.innerHTML = '';
+                const photos = isMine && Array.isArray(item.photos) ? item.photos : [];
+                memPhotos.classList.toggle('single', photos.length === 1);
+                photos.forEach((p) => {
+                    if (!p || !p.blob) return;
+                    const url = URL.createObjectURL(p.blob);
+                    memoryState.urls.push(url);
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'memory-photo';
+                    b.setAttribute('aria-label', '放大查看照片');
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = item.title || '足迹照片';
+                    b.appendChild(img);
+                    b.addEventListener('click', () => openPhoto(url));
+                    memPhotos.appendChild(b);
+                });
+                memPhotos.hidden = memPhotos.children.length === 0;
+            }
+
+            const hasReal = isMine && !!(item.audio && item.audio.blob);
+            if (memAudioDemo) {
+                memAudioDemo.hidden = isMine;
+                if (!isMine && memDur) memDur.textContent = item.dur || '';
+            }
+            if (memAudioReal && memAudioEl) {
+                if (hasReal) {
+                    const url = URL.createObjectURL(item.audio.blob);
+                    memoryState.urls.push(url);
+                    memAudioEl.src = url;
+                    memAudioReal.hidden = false;
+                } else {
+                    memAudioEl.removeAttribute('src');
+                    memAudioReal.hidden = true;
+                }
+            }
+
+            if (memNote) {
+                if (isMine) {
+                    memNote.textContent = (store && store.isLocalOnly())
+                        ? '⚠️ 当前浏览器不支持本机数据库，数据只在本次打开期间有效'
+                        : '💾 保存在本机浏览器 · 登录上线后可同步云端';
+                } else {
+                    memNote.textContent = DEMO_NOTE;
+                }
+            }
+            if (memActions) memActions.hidden = !isMine;
+
             memoryModal.hidden = false;
             syncScrollLock();
         }
 
         function closeMemory() {
-            if (memoryModal) memoryModal.hidden = true;
+            if (!memoryModal || memoryModal.hidden) return;
+            closePhoto();
+            if (memAudioEl) {
+                try { memAudioEl.pause(); } catch (e) { /* ignore */ }
+                memAudioEl.removeAttribute('src');
+                try { memAudioEl.load(); } catch (e) { /* ignore */ }
+            }
+            clearMemoryUrls();
+            memoryModal.hidden = true;
             clearPinActive();
+            memoryState.kind = null;
+            memoryState.rec = null;
             syncScrollLock();
         }
 
-        pinEls.forEach((o) => o.btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            selectProvince(o.pin.prov);
-            openMemory(o.pin, o.btn);
-        }));
+        /* ---------- 照片放大 ---------- */
+        function openPhoto(url) {
+            if (!photoModal) return;
+            const img = $('#photo-img');
+            if (img) img.src = url;
+            photoModal.hidden = false;
+            syncScrollLock();
+        }
+
+        function closePhoto() {
+            if (!photoModal || photoModal.hidden) return;
+            photoModal.hidden = true;
+            const img = $('#photo-img');
+            if (img) img.removeAttribute('src');
+            syncScrollLock();
+        }
+
+        /* ---------- 删除确认 ---------- */
+        function openConfirm(rec) {
+            if (!confirmModal || !rec) return;
+            confirmRec = rec;
+            const text = $('#confirm-text');
+            if (text) text.textContent = '删除「' + (rec.title || '这枚足迹') + '」？照片和录音也会一起删掉，没法恢复。';
+            confirmModal.hidden = false;
+            syncScrollLock();
+        }
+
+        function closeConfirm() {
+            if (!confirmModal || confirmModal.hidden) return;
+            confirmModal.hidden = true;
+            confirmRec = null;
+            syncScrollLock();
+        }
+
+        async function doDelete() {
+            const rec = confirmRec;
+            closeConfirm();
+            if (!rec) return;
+            closeMemory();
+            if (store) {
+                try { await store.remove(rec.id); } catch (e) { /* ignore */ }
+            }
+            await reloadRecords();
+            toast('已删除 🗑️', 2200);
+        }
+
+        /* ---------- 编辑器 ---------- */
+        const edTitle = $('#ed-title');
+        const edPlace = $('#ed-place');
+        const edTime = $('#ed-time');
+        const edDesc = $('#ed-desc');
+        const edEmoji = $('#ed-emoji');
+        const edTags = $('#ed-tags');
+        const edTagInput = $('#ed-tag-input');
+        const edTagAdd = $('#ed-tag-add');
+        const edLocBox = $('#ed-loc-box');
+        const edLocName = $('#ed-loc-name');
+        const edLocCoords = $('#ed-loc-coords');
+        const edLocStatus = $('#ed-loc-status');
+        const edGeoBtn = $('#ed-geo-btn');
+        const edPickBtn = $('#ed-pick-btn');
+        const edCameraBtn = $('#ed-camera-btn');
+        const edPhotoBtn = $('#ed-photo-btn');
+        const edCameraInput = $('#ed-camera-input');
+        const edPhotoInput = $('#ed-photo-input');
+        const edPhotoPreviews = $('#ed-photo-previews');
+        const edRecBtn = $('#ed-rec-btn');
+        const edAudioBtn = $('#ed-audio-btn');
+        const edAudioInput = $('#ed-audio-input');
+        const edAudioPreview = $('#ed-audio-preview');
+        const editorKicker = $('#editor-kicker');
+        const editorTitle = $('#editor-title');
+
+        const ed = {
+            draft: null,
+            editingId: null,
+            geoSeq: 0,
+            saving: false,
+            tagOptions: PRESET_TAGS.slice(),
+            rec: null,
+            recBusy: false
+        };
+
+        function revokeDraftUrls(draft) {
+            if (!draft) return;
+            (draft.photos || []).forEach((p) => {
+                if (p && p.url) { try { URL.revokeObjectURL(p.url); } catch (e) { /* ignore */ } }
+            });
+            if (draft.audio && draft.audio.url) {
+                try { URL.revokeObjectURL(draft.audio.url); } catch (e) { /* ignore */ }
+            }
+        }
+
+        function updateRecBtn() {
+            if (!edRecBtn) return;
+            if (ed.rec) {
+                const sec = Math.max(0, Math.round((Date.now() - ed.rec.startedAt) / 1000));
+                edRecBtn.classList.add('recording');
+                edRecBtn.textContent = '⏹ 停止录音 ' + fmtDur(sec);
+            } else {
+                edRecBtn.classList.remove('recording');
+                edRecBtn.textContent = '🎙️ 开始录音';
+            }
+        }
+
+        function stopRecording(discard) {
+            const r = ed.rec;
+            if (!r) return;
+            ed.rec = null;
+            r.discard = discard !== false;
+            if (r.timer) clearInterval(r.timer);
+            r.timer = null;
+            let stopping = false;
+            try {
+                if (r.recorder && r.recorder.state !== 'inactive') {
+                    r.recorder.stop();
+                    stopping = true;
+                }
+            } catch (e) { /* ignore */ }
+            if (!stopping) {
+                try { (r.stream.getTracks ? r.stream.getTracks() : []).forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+            }
+            updateRecBtn();
+        }
+
+        async function startRecording() {
+            if (ed.rec) { stopRecording(false); return; }
+            if (ed.recBusy) return;
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || !window.MediaRecorder) {
+                toast('这个浏览器不支持录音，可以选本地音频文件 📁', 3200);
+                return;
+            }
+            ed.recBusy = true;
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch (err) {
+                ed.recBusy = false;
+                const name = err && err.name;
+                if (name === 'NotAllowedError' || name === 'SecurityError') toast('麦克风权限被拒绝了，可以选本地音频文件 📁', 3200);
+                else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') toast('没有找到麦克风，可以选本地音频文件 📁', 3200);
+                else toast('打开麦克风失败，可以选本地音频文件 📁', 3200);
+                return;
+            }
+            ed.recBusy = false;
+            if (!ed.draft || editorModal.hidden) {
+                try { (stream.getTracks ? stream.getTracks() : []).forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+                return;
+            }
+            let recorder;
+            try {
+                recorder = new window.MediaRecorder(stream);
+            } catch (err) {
+                try { (stream.getTracks ? stream.getTracks() : []).forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+                toast('这个浏览器不支持录音，可以选本地音频文件 📁', 3200);
+                return;
+            }
+            const r = { recorder, stream, chunks: [], timer: null, startedAt: Date.now(), discard: false, draft: ed.draft };
+            ed.rec = r;
+            recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) r.chunks.push(e.data); };
+            recorder.onerror = () => {
+                if (ed.rec === r) { ed.rec = null; updateRecBtn(); }
+                r.discard = true;
+                if (r.timer) clearInterval(r.timer);
+                r.timer = null;
+                try { (stream.getTracks ? stream.getTracks() : []).forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+                toast('录音出了点问题，再试一次或选本地音频 📁', 3000);
+            };
+            recorder.onstop = () => {
+                if (r.timer) clearInterval(r.timer);
+                r.timer = null;
+                try { (stream.getTracks ? stream.getTracks() : []).forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+                if (ed.rec === r) { ed.rec = null; updateRecBtn(); }
+                if (r.discard || ed.draft !== r.draft || !ed.draft) return;
+                const dur = Math.max(1, Math.round((Date.now() - r.startedAt) / 1000));
+                const type = recorder.mimeType || (r.chunks[0] && r.chunks[0].type) || 'audio/webm';
+                const blob = new Blob(r.chunks, { type });
+                if (!blob.size) { toast('没录到声音，再试一次吧 🎙️', 2800); return; }
+                setDraftAudio(ed.draft, blob, dur);
+                toast('录好了，点播放听听看 🎧', 2200);
+            };
+            try {
+                recorder.start();
+            } catch (err) {
+                ed.rec = null;
+                try { (stream.getTracks ? stream.getTracks() : []).forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+                updateRecBtn();
+                toast('录音启动失败了，可以选本地音频文件 📁', 3000);
+                return;
+            }
+            updateRecBtn();
+            r.timer = setInterval(() => {
+                if (ed.rec !== r) return;
+                const sec = Math.round((Date.now() - r.startedAt) / 1000);
+                if (sec >= 120) { stopRecording(false); return; }
+                updateRecBtn();
+            }, 250);
+        }
+
+        function setDraftAudio(draft, blob, durSec) {
+            if (!draft) return;
+            if (draft.audio && draft.audio.url) {
+                try { URL.revokeObjectURL(draft.audio.url); } catch (e) { /* ignore */ }
+            }
+            let url = '';
+            try { url = URL.createObjectURL(blob); } catch (e) { /* ignore */ }
+            draft.audio = { blob, url, durSec: Math.max(1, Math.round(Number(durSec) || 1)) };
+            renderAudioPreview();
+        }
+
+        function renderAudioPreview() {
+            if (!edAudioPreview) return;
+            const draft = ed.draft;
+            edAudioPreview.innerHTML = '';
+            if (!draft || !draft.audio) {
+                edAudioPreview.hidden = true;
+                return;
+            }
+            const a = draft.audio;
+            const audio = document.createElement('audio');
+            audio.controls = true;
+            audio.preload = 'metadata';
+            if (a.url) audio.src = a.url;
+            const durEl = document.createElement('span');
+            durEl.className = 'ed-audio-dur';
+            durEl.textContent = fmtDur(a.durSec);
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'ed-audio-rm';
+            rm.setAttribute('aria-label', '删除这段语音');
+            rm.textContent = '✕';
+            rm.addEventListener('click', () => {
+                try { audio.pause(); } catch (e) { /* ignore */ }
+                const cur = ed.draft;
+                if (cur && cur.audio === a) {
+                    if (a.url) { try { URL.revokeObjectURL(a.url); } catch (e) { /* ignore */ } }
+                    cur.audio = null;
+                    renderAudioPreview();
+                }
+            });
+            edAudioPreview.appendChild(audio);
+            edAudioPreview.appendChild(durEl);
+            edAudioPreview.appendChild(rm);
+            edAudioPreview.hidden = false;
+        }
+
+        function readAudioDuration(url) {
+            return new Promise((resolve) => {
+                const a = document.createElement('audio');
+                let done = false;
+                const finish = (sec) => {
+                    if (done) return;
+                    done = true;
+                    try { a.removeAttribute('src'); } catch (e) { /* ignore */ }
+                    resolve(Math.max(1, Math.round(Number(sec) || 1)));
+                };
+                a.preload = 'metadata';
+                a.onloadedmetadata = () => finish(isFinite(a.duration) ? a.duration : 1);
+                a.onerror = () => finish(1);
+                setTimeout(() => finish(isFinite(a.duration) ? a.duration : 1), 1600);
+                a.src = url;
+            });
+        }
+
+        async function onAudioFile(e) {
+            const input = e.target;
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file || !ed.draft) return;
+            if (file.type && !/^audio\//.test(file.type) && !/\.(mp3|wav|m4a|aac|ogg|flac|webm|opus)$/i.test(file.name || '')) {
+                toast('这个文件好像不是音频，换一个试试 🎵', 2800);
+                return;
+            }
+            let url = '';
+            try { url = URL.createObjectURL(file); } catch (err) { /* ignore */ }
+            const dur = url ? await readAudioDuration(url) : 1;
+            if (url) { try { URL.revokeObjectURL(url); } catch (err) { /* ignore */ } }
+            if (!ed.draft) return;
+            setDraftAudio(ed.draft, file, dur);
+            toast('音频已选好 🎵', 2000);
+        }
+
+        function compressImage(file) {
+            return new Promise((resolve) => {
+                if (!file || !/^image\//.test(file.type || '')) { resolve(null); return; }
+                if (/gif|svg/.test(file.type)) { resolve(file); return; }
+                let url = '';
+                try { url = URL.createObjectURL(file); } catch (e) { resolve(null); return; }
+                const img = new Image();
+                img.onload = () => {
+                    try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+                    try {
+                        const MAX = 1600;
+                        const w = img.naturalWidth || img.width;
+                        const h = img.naturalHeight || img.height;
+                        if (!w || !h) { resolve(file); return; }
+                        const ratio = Math.min(1, MAX / Math.max(w, h));
+                        const cw = Math.max(1, Math.round(w * ratio));
+                        const ch = Math.max(1, Math.round(h * ratio));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = cw;
+                        canvas.height = ch;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) { resolve(file); return; }
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, cw, ch);
+                        ctx.drawImage(img, 0, 0, cw, ch);
+                        canvas.toBlob((blob) => {
+                            if (blob && blob.size < file.size) resolve(blob);
+                            else resolve(file);
+                        }, 'image/jpeg', 0.82);
+                    } catch (err) {
+                        resolve(file);
+                    }
+                };
+                img.onerror = () => {
+                    try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+                    resolve(null);
+                };
+                img.src = url;
+            });
+        }
+
+        async function addPhotoFiles(fileList) {
+            const draft = ed.draft;
+            if (!draft) return;
+            const files = Array.from(fileList || []).filter((f) => f && (!f.type || /^image\//.test(f.type)));
+            if (!files.length) { toast('没有可以识别的图片文件 🖼️', 2400); return; }
+            let skippedFull = 0;
+            let skippedBad = 0;
+            for (let i = 0; i < files.length; i++) {
+                if (draft.photos.length >= 4) { skippedFull++; continue; }
+                const blob = await compressImage(files[i]);
+                if (ed.draft !== draft) return;
+                if (!blob) { skippedBad++; continue; }
+                if (draft.photos.length >= 4) { skippedFull++; continue; }
+                draft.photos.push({ blob, url: URL.createObjectURL(blob) });
+            }
+            if (ed.draft !== draft) return;
+            renderPhotoPreviews();
+            if (skippedFull > 0) toast('最多放 4 张照片，多出来的先不收啦 📷', 2600);
+            else if (skippedBad > 0) toast('有 ' + skippedBad + ' 个文件没能读成图片 🖼️', 2600);
+        }
+
+        function renderPhotoPreviews() {
+            if (!edPhotoPreviews) return;
+            const draft = ed.draft;
+            edPhotoPreviews.innerHTML = '';
+            if (!draft) return;
+            draft.photos.forEach((p, idx) => {
+                const wrap = document.createElement('div');
+                wrap.className = 'photo-thumb';
+                const img = document.createElement('img');
+                img.src = p.url;
+                img.alt = '照片 ' + (idx + 1);
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.className = 'photo-rm';
+                rm.setAttribute('aria-label', '移除这张照片');
+                rm.textContent = '✕';
+                rm.addEventListener('click', () => {
+                    const cur = ed.draft;
+                    if (!cur) return;
+                    const i = cur.photos.indexOf(p);
+                    if (i >= 0) {
+                        cur.photos.splice(i, 1);
+                        if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) { /* ignore */ } }
+                    }
+                    renderPhotoPreviews();
+                });
+                wrap.appendChild(img);
+                wrap.appendChild(rm);
+                edPhotoPreviews.appendChild(wrap);
+            });
+        }
+
+        function renderEmojiPicker() {
+            if (!edEmoji) return;
+            const cur = ed.draft ? ed.draft.emoji : '📍';
+            edEmoji.innerHTML = '';
+            EMOJIS.forEach((em) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'emoji-opt' + (em === cur ? ' active' : '');
+                b.textContent = em;
+                b.setAttribute('aria-label', '图标 ' + em);
+                b.setAttribute('aria-pressed', em === cur ? 'true' : 'false');
+                b.addEventListener('click', () => {
+                    if (!ed.draft) return;
+                    ed.draft.emoji = em;
+                    renderEmojiPicker();
+                });
+                edEmoji.appendChild(b);
+            });
+        }
+
+        function renderTagPicker() {
+            if (!edTags) return;
+            const cur = ed.draft ? ed.draft.tags : [];
+            edTags.innerHTML = '';
+            ed.tagOptions.forEach((t) => {
+                const on = cur.indexOf(t) >= 0;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'tag-opt' + (on ? ' active' : '');
+                b.textContent = '#' + t;
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                b.addEventListener('click', () => {
+                    if (!ed.draft) return;
+                    const i = ed.draft.tags.indexOf(t);
+                    if (i >= 0) ed.draft.tags.splice(i, 1);
+                    else ed.draft.tags.push(t);
+                    renderTagPicker();
+                });
+                edTags.appendChild(b);
+            });
+        }
+
+        function addCustomTag() {
+            if (!ed.draft || !edTagInput) return;
+            const raw = edTagInput.value.trim().replace(/^#+/, '').slice(0, 12);
+            if (!raw) { edTagInput.focus(); return; }
+            if (ed.tagOptions.indexOf(raw) < 0) ed.tagOptions.push(raw);
+            if (ed.draft.tags.indexOf(raw) < 0) ed.draft.tags.push(raw);
+            edTagInput.value = '';
+            renderTagPicker();
+        }
+
+        function renderLocBox() {
+            const d = ed.draft;
+            if (!edLocBox) return;
+            if (!d || typeof d.lat !== 'number' || typeof d.lon !== 'number') {
+                if (edLocName) edLocName.textContent = '还没选位置';
+                if (edLocCoords) edLocCoords.textContent = '点下面的按钮定位，或在地图上点一下';
+                if (edLocStatus) edLocStatus.textContent = '还没选位置';
+                edLocBox.classList.remove('ok');
+                return;
+            }
+            if (edLocName) edLocName.textContent = d.place || '已选位置';
+            const latTxt = '纬度 ' + Math.abs(d.lat).toFixed(2) + '°' + (d.lat >= 0 ? 'N' : 'S');
+            const lonTxt = '经度 ' + Math.abs(d.lon).toFixed(2) + '°' + (d.lon >= 0 ? 'E' : 'W');
+            if (edLocCoords) edLocCoords.textContent = latTxt + ' · ' + lonTxt + (d.prov ? ' · ' + d.prov : ' · 地图范围外（也会记下坐标）');
+            if (edLocStatus) edLocStatus.textContent = '✅ 位置已选好';
+            edLocBox.classList.add('ok');
+        }
+
+        function applyLocation(lat, lon) {
+            const d = ed.draft;
+            if (!d) return;
+            lat = Number(lat);
+            lon = Number(lon);
+            if (!isFinite(lat) || !isFinite(lon)) return;
+            lat = Math.max(-90, Math.min(90, lat));
+            lon = Math.max(-180, Math.min(180, lon));
+            d.lat = Math.round(lat * 1e6) / 1e6;
+            d.lon = Math.round(lon * 1e6) / 1e6;
+            const info = describeLocation(d.lat, d.lon);
+            d.prov = info.prov;
+            d.provShort = info.provShort;
+            d.place = info.place;
+            if (edPlace) edPlace.value = info.place;
+            renderLocBox();
+        }
+
+        function locateMe(auto) {
+            const d = ed.draft;
+            if (!d) return;
+            const seq = ++ed.geoSeq;
+            if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+                if (edLocStatus) edLocStatus.textContent = '这个浏览器不支持定位';
+                toast('这个浏览器不支持定位，试试在地图上选点 🗺️', 3000);
+                return;
+            }
+            if (edLocStatus) edLocStatus.textContent = '📡 正在定位…';
+            if (!auto) toast('正在定位… 📡', 1600);
+            try {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    if (seq !== ed.geoSeq || ed.draft !== d || editorModal.hidden) return;
+                    const c = pos && pos.coords ? pos.coords : {};
+                    applyLocation(c.latitude, c.longitude);
+                    if (!auto) toast('定位成功 📡', 1800);
+                }, (err) => {
+                    if (seq !== ed.geoSeq || ed.draft !== d) return;
+                    const code = err && err.code;
+                    let msg;
+                    if (code === 1) msg = '定位权限被拒绝了，可以点「在地图上选点」🗺️';
+                    else if (code === 3) msg = '定位超时了，再试一次或在地图上选点 🗺️';
+                    else msg = '暂时拿不到定位信号，试试在地图上选点 🗺️';
+                    if (edLocStatus) edLocStatus.textContent = '没定到位 · 可在地图上选点';
+                    toast(msg, 3200);
+                }, { enableHighAccuracy: false, timeout: 9000, maximumAge: 60000 });
+            } catch (e) {
+                if (edLocStatus) edLocStatus.textContent = '没定到位 · 可在地图上选点';
+                toast('定位出了点问题，试试在地图上选点 🗺️', 3000);
+            }
+        }
+
+        function openEditor(record) {
+            if (!editorModal) return;
+            stopRecording(true);
+            ed.geoSeq++;
+            if (ed.draft) revokeDraftUrls(ed.draft);
+            const isEdit = !!record;
+            const base = isEdit ? record : null;
+            ed.editingId = isEdit ? record.id : null;
+
+            const photoDraft = [];
+            if (base && Array.isArray(base.photos)) {
+                base.photos.forEach((p) => {
+                    if (p && p.blob) {
+                        try { photoDraft.push({ blob: p.blob, url: URL.createObjectURL(p.blob) }); } catch (e) { /* ignore */ }
+                    }
+                });
+            }
+            let audioDraft = null;
+            if (base && base.audio && base.audio.blob) {
+                try {
+                    audioDraft = {
+                        blob: base.audio.blob,
+                        url: URL.createObjectURL(base.audio.blob),
+                        durSec: Math.max(1, Math.round(Number(base.audio.durSec) || 1))
+                    };
+                } catch (e) { audioDraft = null; }
+            }
+            ed.draft = {
+                lat: base && typeof base.lat === 'number' ? base.lat : null,
+                lon: base && typeof base.lon === 'number' ? base.lon : null,
+                prov: base && base.prov ? base.prov : '',
+                provShort: base && base.provShort ? base.provShort : '',
+                place: base && base.place ? base.place : '',
+                emoji: base && base.emoji ? base.emoji : '📍',
+                tags: base && Array.isArray(base.tags) ? base.tags.slice() : [],
+                timeVal: base && base.timeVal ? base.timeVal : nowLocalValue(),
+                photos: photoDraft,
+                audio: audioDraft
+            };
+            ed.draft.tags.forEach((t) => { if (ed.tagOptions.indexOf(t) < 0) ed.tagOptions.push(t); });
+
+            if (edTitle) edTitle.value = base ? (base.title || '') : '';
+            if (edPlace) edPlace.value = ed.draft.place;
+            if (edTime) edTime.value = ed.draft.timeVal;
+            if (edDesc) edDesc.value = base ? (base.desc || '') : '';
+            if (edTagInput) edTagInput.value = '';
+            if (editorKicker) editorKicker.textContent = isEdit ? 'EDIT FOOTPRINT' : 'NEW FOOTPRINT';
+            if (editorTitle) editorTitle.textContent = isEdit ? '编辑这枚足迹' : '记录一枚新足迹';
+            renderEmojiPicker();
+            renderTagPicker();
+            renderPhotoPreviews();
+            renderAudioPreview();
+            renderLocBox();
+            updateRecBtn();
+            editorModal.hidden = false;
+            syncScrollLock();
+            if (!isEdit) locateMe(true);
+        }
+
+        function closeEditor() {
+            if (!editorModal || editorModal.hidden) return;
+            ed.geoSeq++;
+            stopRecording(true);
+            if (ed.draft) revokeDraftUrls(ed.draft);
+            ed.draft = null;
+            ed.editingId = null;
+            editorModal.hidden = true;
+            if (edAudioPreview) { edAudioPreview.hidden = true; edAudioPreview.innerHTML = ''; }
+            if (edPhotoPreviews) edPhotoPreviews.innerHTML = '';
+            syncScrollLock();
+        }
+
+        async function saveEditor() {
+            const d = ed.draft;
+            if (!d) return;
+            if (typeof d.lat !== 'number' || typeof d.lon !== 'number') {
+                toast('先选一个位置吧：点「用当前定位」或「在地图上选点」📍', 3200);
+                return;
+            }
+            if (ed.saving) return;
+            if (!store) { toast('本机存储不可用，暂时没法保存 😢', 3000); return; }
+            ed.saving = true;
+            try {
+                if (edPlace) d.place = edPlace.value.trim() || d.place || '';
+                const timeVal = (edTime && edTime.value) ? edTime.value : (d.timeVal || nowLocalValue());
+                const existing = ed.editingId ? userRecords.find((r) => r.id === ed.editingId) : null;
+                const now = Date.now();
+                const wasEdit = !!ed.editingId;
+                const rec = {
+                    id: ed.editingId || newId(),
+                    lat: d.lat,
+                    lon: d.lon,
+                    prov: d.prov || '',
+                    provShort: d.provShort || '',
+                    emoji: d.emoji || '📍',
+                    title: ((edTitle && edTitle.value.trim()) || '未命名足迹').slice(0, 40),
+                    place: d.place || fmtLatLon(d.lat, d.lon),
+                    timeVal,
+                    timeText: formatTimeText(timeVal),
+                    desc: ((edDesc && edDesc.value.trim()) || '').slice(0, 320),
+                    tags: d.tags.slice(),
+                    photos: d.photos.map((p) => ({ blob: p.blob, type: p.blob.type || 'image/jpeg' })),
+                    audio: d.audio ? { blob: d.audio.blob, type: d.audio.blob.type || 'audio/webm', durSec: d.audio.durSec } : null,
+                    createdAt: existing && existing.createdAt ? existing.createdAt : now,
+                    updatedAt: now
+                };
+                await store.add(rec);
+                closeEditor();
+                await reloadRecords();
+                toast(wasEdit ? '已更新 ✨' : '已保存 ✨', 2200);
+                const pin = userPinEls.find((o) => o.rec.id === rec.id);
+                openMemoryCard('mine', rec, pin ? pin.el : null);
+            } catch (err) {
+                toast('保存失败了，再试一次吧 😢', 3000);
+            } finally {
+                ed.saving = false;
+            }
+        }
+
+        /* ---------- 地图选点 ---------- */
+        function startPick() {
+            if (!editorModal || editorModal.hidden) return;
+            ed.geoSeq++;
+            stopRecording(false);
+            editorModal.hidden = true;
+            pickMode = true;
+            document.body.classList.add('picking');
+            if (pickBar) pickBar.hidden = false;
+            if (tooltip) tooltip.hidden = true;
+            syncScrollLock();
+            const card = $('.map-card');
+            if (card) {
+                try { card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); } catch (e) { card.scrollIntoView(); }
+            }
+            toast('在地图上点一下你想记录的位置 🎯', 2600);
+        }
+
+        function endPick() {
+            pickMode = false;
+            document.body.classList.remove('picking');
+            if (pickBar) pickBar.hidden = true;
+            if (editorModal) editorModal.hidden = false;
+            syncScrollLock();
+        }
+
+        function cancelPick() {
+            if (!pickMode) return;
+            endPick();
+            toast('已取消选点，回到编辑页', 1800);
+        }
+
+        function finishPick(lat, lon) {
+            if (!pickMode) return;
+            pickMode = false;
+            document.body.classList.remove('picking');
+            if (pickBar) pickBar.hidden = true;
+            applyLocation(lat, lon);
+            if (editorModal) editorModal.hidden = false;
+            syncScrollLock();
+            toast('位置已选好 📍', 2000);
+        }
+
+        /* ---------- 事件绑定 ---------- */
+        const locateBtn = $('#locate-btn');
+        if (locateBtn) locateBtn.addEventListener('click', () => openEditor(null));
 
         if (memoryModal) {
             const mc = $('#memory-close');
             if (mc) mc.addEventListener('click', closeMemory);
             memoryModal.addEventListener('click', (e) => { if (e.target === memoryModal) closeMemory(); });
         }
-
-        provEls.forEach((g) => {
-            g.addEventListener('mousemove', (e) => {
-                if (!tooltip || !wrap) return;
-                const name = g.dataset.name;
-                const count = provPins[name] || 0;
-                tooltip.innerHTML = g.dataset.short + '<small>' + (count ? '✨ 示例记忆 ' + count + ' 个' : '还没点亮') + '</small>';
-                tooltip.hidden = false;
-                const r = wrap.getBoundingClientRect();
-                tooltip.style.left = (e.clientX - r.left) + 'px';
-                tooltip.style.top = (e.clientY - r.top) + 'px';
-            });
-            g.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
-            g.addEventListener('click', () => selectProvince(g.dataset.name));
+        const memEdit = $('#memory-edit');
+        if (memEdit) memEdit.addEventListener('click', () => {
+            const rec = memoryState.rec;
+            if (!rec) return;
+            closeMemory();
+            openEditor(rec);
+        });
+        const memDelete = $('#memory-delete');
+        if (memDelete) memDelete.addEventListener('click', () => {
+            if (memoryState.rec) openConfirm(memoryState.rec);
         });
 
-        /* 离开地图区域时隐藏提示 */
-        svg.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
+        if (photoModal) {
+            const pc = $('#photo-close');
+            if (pc) pc.addEventListener('click', closePhoto);
+            photoModal.addEventListener('click', (e) => { if (e.target === photoModal) closePhoto(); });
+        }
+
+        if (confirmModal) {
+            const cc = $('#confirm-cancel');
+            const co = $('#confirm-ok');
+            if (cc) cc.addEventListener('click', closeConfirm);
+            if (co) co.addEventListener('click', doDelete);
+            confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) closeConfirm(); });
+        }
+
+        if (editorModal && !editorBound) {
+            editorBound = true;
+            const ec = $('#editor-close');
+            const cancel = $('#editor-cancel');
+            const save = $('#editor-save');
+            if (ec) ec.addEventListener('click', closeEditor);
+            if (cancel) cancel.addEventListener('click', closeEditor);
+            if (save) save.addEventListener('click', saveEditor);
+            editorModal.addEventListener('click', (e) => { if (e.target === editorModal) closeEditor(); });
+
+            if (edGeoBtn) edGeoBtn.addEventListener('click', () => locateMe(false));
+            if (edPickBtn) edPickBtn.addEventListener('click', startPick);
+            if (edPlace) edPlace.addEventListener('input', () => { if (ed.draft) ed.draft.place = edPlace.value; });
+
+            if (edCameraBtn && edCameraInput) edCameraBtn.addEventListener('click', () => edCameraInput.click());
+            if (edPhotoBtn && edPhotoInput) edPhotoBtn.addEventListener('click', () => edPhotoInput.click());
+            if (edCameraInput) edCameraInput.addEventListener('change', () => {
+                const files = Array.from(edCameraInput.files || []);
+                edCameraInput.value = '';
+                addPhotoFiles(files);
+            });
+            if (edPhotoInput) edPhotoInput.addEventListener('change', () => {
+                const files = Array.from(edPhotoInput.files || []);
+                edPhotoInput.value = '';
+                addPhotoFiles(files);
+            });
+
+            if (edRecBtn) edRecBtn.addEventListener('click', startRecording);
+            if (edAudioBtn && edAudioInput) edAudioBtn.addEventListener('click', () => edAudioInput.click());
+            if (edAudioInput) edAudioInput.addEventListener('change', onAudioFile);
+
+            if (edTagAdd) edTagAdd.addEventListener('click', addCustomTag);
+            if (edTagInput) edTagInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.isComposing) {
+                    e.preventDefault();
+                    addCustomTag();
+                }
+            });
+        }
+
+        const pickCancel = $('#pick-cancel');
+        if (pickCancel) pickCancel.addEventListener('click', cancelPick);
+
+        function handleEscape() {
+            if (photoModal && !photoModal.hidden) { closePhoto(); return true; }
+            if (confirmModal && !confirmModal.hidden) { closeConfirm(); return true; }
+            if (pickMode) { cancelPick(); return true; }
+            if (editorModal && !editorModal.hidden) { closeEditor(); return true; }
+            const notice = $('#notice-modal');
+            if (notice && !notice.hidden) {
+                const b = $('#notice-close');
+                if (b) b.click();
+                return true;
+            }
+            if (memoryModal && !memoryModal.hidden) { closeMemory(); return true; }
+            const opened = $('.drawer.open');
+            if (opened) {
+                const c = $('[data-close-drawer]', opened);
+                if (c) c.click();
+                return true;
+            }
+            return false;
+        }
+
+        /* ---------- 启动 ---------- */
+        reloadRecords();
+
+        return { handleEscape };
     }
 
     /* =========================================================
@@ -295,7 +1438,7 @@
         });
     }
 
-    /* ---------- 提示弹窗：登录 / 定位（即将开放） ---------- */
+    /* ---------- 提示弹窗：登录（即将开放） ---------- */
     function initNotices() {
         const modal = $('#notice-modal');
         if (!modal) return;
@@ -320,31 +1463,17 @@
         if (loginBtn) {
             loginBtn.addEventListener('click', () => show(
                 '🔐', '账号登录正在搭建中',
-                '下一版会接入真正的账号密码登录（方案 B · 云端存档）：登录后，你的足迹、照片和语音跟着账号走，手机和电脑自动同步。现在先逛逛地图和游戏角吧！'
+                '下一版会接入真正的账号密码登录（方案 B · 云端存档）：登录后，你的足迹、照片和语音跟着账号走，手机和电脑自动同步。现在记录的足迹先保存在你自己的浏览器里。'
             ));
         }
-        const locateBtn = $('#locate-btn');
-        if (locateBtn) {
-            locateBtn.addEventListener('click', () => show(
-                '📍', '定位打卡正在搭建中',
-                '下一步会上线真正的定位 + 上传照片/语音 + 自动时间地点戳。到时候点一下「定位我的位置」，你的第一枚足迹就会钉在地图上！'
-            ));
-        }
+    }
 
+    /* ---------- 全局 Esc：按层级关闭弹窗 / 选点 / 抽屉 ---------- */
+    function initEscape(getApp) {
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-            if (!modal.hidden) { hide(); return; }
-            const mem = $('#memory-modal');
-            if (mem && !mem.hidden) {
-                const mc = $('#memory-close');
-                if (mc) mc.click();
-                return;
-            }
-            const opened = $('.drawer.open');
-            if (opened) {
-                const c = $('[data-close-drawer]', opened);
-                if (c) c.click();
-            }
+            const app = getApp();
+            if (app && app.handleEscape && app.handleEscape()) return;
         });
     }
 
@@ -1016,15 +2145,17 @@
 
         return { initUI };
     })();
-
     /* ---------- 启动 ---------- */
+    const app = { footprint: null };
+
     function init() {
         initHeader();
         initReveal();
-        initMap();
+        app.footprint = initFootprintApp();
         initDrawers();
         initNotices();
         initArcade();
+        initEscape(() => app.footprint);
         radio.initUI();
     }
 

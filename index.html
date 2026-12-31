@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>足迹地图 · 把走过的路点亮成一张地图</title>
-    <meta name="description" content="足迹地图：在中国地图上记录你走过的每一寸土地 —— 定位打卡、照片与语音、自动时间地点戳。无聊时，右下角还有游戏角和一台实时合成的收音机。">
-    <meta name="keywords" content="足迹地图, 旅行地图, 打卡, 定位, 足迹, 收音机, 小游戏">
+    <meta name="description" content="足迹地图：在中国地图上记录你走过的每一寸土地 —— 定位或地图选点、拍照与录音、标签与时间戳，全部保存在本机浏览器。无聊时，右下角还有游戏角和一台实时合成的收音机。">
+    <meta name="keywords" content="足迹地图, 旅行地图, 打卡, 定位, 足迹, 照片, 录音, 标签, 收音机, 小游戏">
     <meta name="theme-color" content="#FFF8EC">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237C4DFF'/%3E%3Cpath d='M32 11c-9 0-16.3 7.1-16.3 16C15.7 38.5 32 53 32 53s16.3-14.5 16.3-26C48.3 18.1 41 11 32 11z' fill='%23FFB81F' stroke='%23201A3F' stroke-width='3'/%3E%3Ccircle cx='32' cy='27' r='6' fill='%23FFF8EC' stroke='%23201A3F' stroke-width='3'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
@@ -37,9 +37,9 @@
                 <div class="hero-copy reveal">
                     <span class="badge">🗺️ FOOTPRINT MAP · 足迹地图</span>
                     <h1>把走过的路<br><span class="hl">点亮成一张地图</span></h1>
-                    <p class="hero-sub">走到哪、拍到哪、录到哪 —— 定位、照片、语音、时间地点，全部钉在中国地图上。无聊的时候，右下角还有游戏和收音机。</p>
+                    <p class="hero-sub">走到哪、拍到哪、录到哪 —— 定位、照片、录音、标签、时间地点，全部钉在中国地图上。无聊的时候，右下角还有游戏和收音机。</p>
                     <div class="hero-btns">
-                        <button class="btn btn-purple" id="locate-btn" type="button">📍 定位我的位置</button>
+                        <button class="btn btn-purple" id="locate-btn" type="button">📍 记录一枚足迹</button>
                         <a class="btn btn-gold" href="#howto">🧭 看看怎么玩</a>
                     </div>
                 </div>
@@ -53,15 +53,15 @@
                                 <small>34 个省级行政区 · 点一点试试看</small>
                             </div>
                         </div>
-                        <div class="map-stat" id="map-stat">✨ 示例记忆 7 个</div>
+                        <div class="map-stat" id="map-stat">🦶 我的足迹 0 个</div>
                     </div>
                     <div class="map-wrap">
                         <div class="map-stage" id="map-stage"></div>
                         <div class="map-tooltip" id="map-tooltip" hidden></div>
-                        <div class="map-note">示例预览 · 真实打卡即将开放</div>
+                        <div class="map-note">示例记忆 7 个 · ⭐ 是我的足迹</div>
                     </div>
                     <div class="map-footer">
-                        <span>💡 点省份看名字 · 点彩色圆点打开示例记忆卡</span>
+                        <span>💡 点圆点看记忆卡 · 点省份看名字</span>
                         <span class="map-picked" id="prov-picked">当前选中：—</span>
                     </div>
                 </div>
@@ -81,26 +81,26 @@
                     <div class="step step-purple reveal" style="--d:.04s">
                         <span class="step-no">01</span>
                         <span class="step-ico" aria-hidden="true">🧭</span>
-                        <h3>打开地图</h3>
-                        <p>点「定位我的位置」，用你手机的 GPS 自动找到你；定位不准，也可以直接点地图选位置。</p>
+                        <h3>点一下 · 定个位</h3>
+                        <p>点「记录一枚足迹」，允许浏览器定位；也可以在地图上直接点一下选位置，自动认出省份。</p>
                     </div>
                     <div class="step step-gold reveal" style="--d:.09s">
                         <span class="step-no">02</span>
                         <span class="step-ico" aria-hidden="true">📷</span>
                         <h3>拍一张 · 录一段</h3>
-                        <p>上传当前地点的照片，再按住录几句语音 —— 想说什么就说什么。</p>
+                        <p>用手机相机现拍，或从本地选照片；语音也能现录，或者上传一段已有音频。</p>
                     </div>
                     <div class="step step-blue reveal" style="--d:.14s">
                         <span class="step-no">03</span>
                         <span class="step-ico" aria-hidden="true">🕒</span>
-                        <h3>自动盖时间戳</h3>
-                        <p>时间、经纬度、地名自动记下来：何时、何地、发生了什么，一目了然。</p>
+                        <h3>贴标签 · 盖时间戳</h3>
+                        <p>时间、经纬度、省份自动记下来，再贴上「美食」「风景」这样的标签，随时能翻。</p>
                     </div>
                     <div class="step step-red reveal" style="--d:.19s">
                         <span class="step-no">04</span>
                         <span class="step-ico" aria-hidden="true">📍</span>
                         <h3>点亮你的地图</h3>
-                        <p>每个打卡点变成地图上的一颗彩色圆点，去过的地方一个个被点亮。</p>
+                        <p>每个打卡点变成带 ⭐ 的彩色圆点，去过的省份一个个被点亮。</p>
                     </div>
                 </div>
 
@@ -108,7 +108,7 @@
                     <span class="coming-ico" aria-hidden="true">🚧</span>
                     <div>
                         <b>正在搭建：账号登录 + 云端存档</b>
-                        <p>下一版会接入真正的账号密码登录（方案 B）：登录后足迹、照片和语音跟着账号走，手机和电脑自动同步。<a href="#roadmap">看路线图 →</a></p>
+                        <p>现在足迹、照片和录音已经保存在你自己的浏览器里（不上传服务器）。下一版会接入真正的账号密码登录（方案 B · 云端存档）：登录后自动同步到云端，换手机也不会丢。<a href="#roadmap">看路线图 →</a></p>
                     </div>
                 </div>
             </div>
@@ -128,27 +128,29 @@
                         <h3>🗺️ 地图开张</h3>
                         <ul>
                             <li>✅ 彩色中国地图，可点可看</li>
-                            <li>✅ 7 张示例记忆卡先看看效果</li>
+                            <li>✅ 定位 / 地图选点，自动认省份</li>
+                            <li>✅ 拍照 / 本地照片、录音 / 上传音频</li>
+                            <li>✅ 标签 + 时间戳，存本机浏览器</li>
                             <li>✅ 右下角：游戏角 + 收音机</li>
                         </ul>
                     </div>
                     <div class="road-card road-next reveal" style="--d:.1s">
                         <span class="road-tag">下一步</span>
-                        <h3>🔐 真正打卡</h3>
+                        <h3>🔐 账号与云端</h3>
                         <ul>
-                            <li>👉 账号密码登录（云端存档）</li>
-                            <li>👉 定位 / 选点打卡</li>
-                            <li>👉 上传照片 + 录语音 + 时间戳</li>
-                            <li>👉 省份点亮进度</li>
+                            <li>👉 账号密码登录（方案 B · 云端存档）</li>
+                            <li>👉 换手机登录也不丢</li>
+                            <li>👉 足迹时间轴 / 年度回顾</li>
+                            <li>👉 生成分享图给朋友看</li>
                         </ul>
                     </div>
                     <div class="road-card road-later reveal" style="--d:.16s">
                         <span class="road-tag">以后</span>
                         <h3>✨ 越玩越好玩</h3>
                         <ul>
-                            <li>🌠 足迹时间轴与年度回顾</li>
-                            <li>🎁 随机抽一张旧回忆盲盒</li>
+                            <li>🌠 随机抽一张旧回忆盲盒</li>
                             <li>👨‍👩‍👧 亲友共享地图 / 只读分享</li>
+                            <li>🧭 按标签筛选与旅行路线</li>
                         </ul>
                     </div>
                 </div>
@@ -275,7 +277,7 @@
             <button class="modal-close" id="memory-close" type="button" aria-label="关闭记忆卡">✕</button>
             <div class="memory-cover" id="memory-cover">
                 <span class="memory-emoji" id="memory-emoji" aria-hidden="true">🐼</span>
-                <span class="memory-badge">示例记忆</span>
+                <span class="memory-badge" id="memory-badge">示例记忆</span>
             </div>
             <div class="memory-body">
                 <h3 id="memory-title">熊猫基地的早晨</h3>
@@ -283,15 +285,128 @@
                     <span class="chip-meta" id="memory-place">📍 四川 · 成都</span>
                     <span class="chip-meta" id="memory-time">🕒 2026.05.03 09:30</span>
                 </div>
+                <div class="memory-tags" id="memory-tags" hidden></div>
+                <div class="memory-photos" id="memory-photos" hidden></div>
                 <p class="memory-desc" id="memory-desc"></p>
-                <div class="memory-audio" aria-hidden="true">
+                <div class="memory-audio" id="memory-audio-demo" aria-hidden="true">
                     <span class="ma-ico">🎙️</span>
                     <span class="ma-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
                     <span class="ma-dur" id="memory-dur">0:08</span>
                 </div>
-                <p class="memory-note">这张卡是示例样式，真实打卡（照片 + 语音 + 时间地点）下一版上线。</p>
+                <div class="memory-audio-real" id="memory-audio-real" hidden>
+                    <span class="ma-ico" aria-hidden="true">🎙️</span>
+                    <audio id="memory-audio-el" controls preload="metadata"></audio>
+                </div>
+                <p class="memory-note" id="memory-note">这张卡是示例样式，真实打卡（照片 + 语音 + 时间地点）下一版上线。</p>
+                <div class="memory-actions" id="memory-actions" hidden>
+                    <button class="btn btn-sm btn-gold" id="memory-edit" type="button">✏️ 编辑</button>
+                    <button class="btn btn-sm btn-danger" id="memory-delete" type="button">🗑 删除</button>
+                </div>
             </div>
         </div>
+    </div>
+
+    <!-- 记录 / 编辑足迹 -->
+    <div class="modal" id="editor-modal" hidden>
+        <div class="modal-card editor-card" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+            <button class="modal-close" id="editor-close" type="button" aria-label="关闭编辑器">✕</button>
+            <div class="editor-head">
+                <span class="editor-kicker" id="editor-kicker">NEW FOOTPRINT</span>
+                <h3 id="editor-title">记录一枚新足迹</h3>
+                <p>定位 → 贴照片/录音 → 选标签 → 保存</p>
+            </div>
+            <div class="editor-body">
+                <div class="ed-section">
+                    <div class="ed-label"><span>📍 地点</span><span class="ed-hint" id="ed-loc-status">还没选位置</span></div>
+                    <div class="ed-loc" id="ed-loc-box">
+                        <div class="ed-loc-main" id="ed-loc-name">还没选位置</div>
+                        <div class="ed-loc-sub" id="ed-loc-coords">点下面的按钮定位，或在地图上点一下</div>
+                    </div>
+                    <div class="ed-loc-btns">
+                        <button class="btn btn-sm btn-purple" id="ed-geo-btn" type="button">📡 用当前定位</button>
+                        <button class="btn btn-sm btn-gold" id="ed-pick-btn" type="button">🗺️ 在地图上选点</button>
+                    </div>
+                </div>
+
+                <label class="ed-field">
+                    <span class="ed-label">✏️ 标题</span>
+                    <input class="ed-input" id="ed-title" type="text" maxlength="40" placeholder="给这枚足迹起个名字，比如「胡同里的第一场雪」">
+                </label>
+
+                <label class="ed-field">
+                    <span class="ed-label">🏷️ 地点名称 <small>自动带出，可修改</small></span>
+                    <input class="ed-input" id="ed-place" type="text" maxlength="40" placeholder="先用定位或地图选点，这里会自动填">
+                </label>
+
+                <label class="ed-field">
+                    <span class="ed-label">🕒 时间</span>
+                    <input class="ed-input" id="ed-time" type="datetime-local">
+                </label>
+
+                <div class="ed-field">
+                    <span class="ed-label">😀 选个图标</span>
+                    <div class="emoji-picker" id="ed-emoji"></div>
+                </div>
+
+                <div class="ed-field">
+                    <span class="ed-label">🏷️ 标签 <small>可多选，也能自己加</small></span>
+                    <div class="tag-picker" id="ed-tags"></div>
+                    <div class="tag-custom">
+                        <input class="ed-input" id="ed-tag-input" type="text" maxlength="12" placeholder="自定义标签，回车添加">
+                        <button class="btn btn-sm btn-white" id="ed-tag-add" type="button">＋ 添加</button>
+                    </div>
+                </div>
+
+                <div class="ed-field">
+                    <span class="ed-label">📷 照片 <small>最多 4 张</small></span>
+                    <div class="photo-btns">
+                        <button class="btn btn-sm btn-purple" id="ed-camera-btn" type="button">📷 拍照</button>
+                        <button class="btn btn-sm btn-gold" id="ed-photo-btn" type="button">🖼️ 选本地照片</button>
+                        <input id="ed-camera-input" type="file" accept="image/*" capture="environment" hidden>
+                        <input id="ed-photo-input" type="file" accept="image/*" multiple hidden>
+                    </div>
+                    <div class="photo-previews" id="ed-photo-previews"></div>
+                </div>
+
+                <div class="ed-field">
+                    <span class="ed-label">🎙️ 语音 <small>现场录一段，或上传音频文件</small></span>
+                    <div class="audio-btns">
+                        <button class="btn btn-sm btn-purple ed-rec" id="ed-rec-btn" type="button">🎙️ 开始录音</button>
+                        <button class="btn btn-sm btn-gold" id="ed-audio-btn" type="button">📁 选音频文件</button>
+                        <input id="ed-audio-input" type="file" accept="audio/*" hidden>
+                    </div>
+                    <div class="ed-audio-preview" id="ed-audio-preview" hidden></div>
+                </div>
+
+                <label class="ed-field">
+                    <span class="ed-label">📝 这一刻想说的话</span>
+                    <textarea class="ed-input" id="ed-desc" rows="3" maxlength="320" placeholder="当时的天气、味道、心情……"></textarea>
+                </label>
+            </div>
+            <div class="editor-foot">
+                <button class="btn btn-sm" id="editor-cancel" type="button">取消</button>
+                <button class="btn btn-purple" id="editor-save" type="button">💾 保存足迹</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认 -->
+    <div class="modal" id="confirm-modal" hidden>
+        <div class="modal-card notice-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+            <div class="notice-emoji" aria-hidden="true">🗑️</div>
+            <h3 id="confirm-title">删除这枚足迹？</h3>
+            <p id="confirm-text">删除后照片和录音也会一起消失，没法恢复。</p>
+            <div class="confirm-btns">
+                <button class="btn btn-sm btn-white" id="confirm-cancel" type="button">再想想</button>
+                <button class="btn btn-sm btn-danger" id="confirm-ok" type="button">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 照片放大 -->
+    <div class="modal photo-modal" id="photo-modal" hidden>
+        <button class="modal-close photo-close" id="photo-close" type="button" aria-label="关闭照片">✕</button>
+        <img id="photo-img" alt="足迹照片">
     </div>
 
     <!-- 通用提示弹窗 -->
@@ -305,8 +420,15 @@
         </div>
     </div>
 
+    <!-- 地图选点提示条 -->
+    <div class="pick-bar" id="pick-bar" hidden>
+        <span>🎯 点击地图上的省份选择位置</span>
+        <button class="btn btn-sm btn-gold" id="pick-cancel" type="button">取消</button>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+    <script src="store.js"></script>
     <script src="map-data.js"></script>
     <script src="script.js"></script>
 </body>

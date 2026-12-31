@@ -2,328 +2,312 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AstroLab · 个人 AI 游乐场</title>
-    <meta name="description" content="AstroLab（星域实验室）是一个个人 AI 游乐场：4 款即点即玩的互动小游戏、实时合成的星域电台、每周更新的 AI 作品排行榜。">
-    <meta name="keywords" content="AstroLab, AI, 智能体, 小游戏, 2048, 贪吃蛇, 俄罗斯方块, 五子棋, 星域电台">
-    <meta name="theme-color" content="#060a17">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a17'/%3E%3Cpath d='M32 7L38.5 24.1L56.7 25L42.5 36.4L47.3 54L32 44L16.7 54L21.5 36.4L7.3 25L25.5 24.1Z' fill='%2300d4ff'/%3E%3C/svg%3E">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>足迹地图 · 把走过的路点亮成一张地图</title>
+    <meta name="description" content="足迹地图：在中国地图上记录你走过的每一寸土地 —— 定位打卡、照片与语音、自动时间地点戳。无聊时，右下角还有游戏角和一台实时合成的收音机。">
+    <meta name="keywords" content="足迹地图, 旅行地图, 打卡, 定位, 足迹, 收音机, 小游戏">
+    <meta name="theme-color" content="#FFF8EC">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237C4DFF'/%3E%3Cpath d='M32 11c-9 0-16.3 7.1-16.3 16C15.7 38.5 32 53 32 53s16.3-14.5 16.3-26C48.3 18.1 41 11 32 11z' fill='%23FFB81F' stroke='%23201A3F' stroke-width='3'/%3E%3Ccircle cx='32' cy='27' r='6' fill='%23FFF8EC' stroke='%23201A3F' stroke-width='3'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <canvas id="fx" aria-hidden="true"></canvas>
-    <div class="orb orb-a" aria-hidden="true"></div>
-    <div class="orb orb-b" aria-hidden="true"></div>
-    <div class="orb orb-c" aria-hidden="true"></div>
 
     <header id="site-header">
         <div class="container nav">
-            <a href="#home" class="logo" aria-label="AstroLab 首页"><span class="logo-mark" aria-hidden="true">✦</span><span>Astro<span class="grad">Lab</span></span></a>
+            <a href="#top" class="logo" aria-label="足迹地图 首页">
+                <span class="logo-mark" aria-hidden="true">📍</span>
+                <span class="logo-text">足迹<em>地图</em></span>
+            </a>
             <nav class="nav-links" id="nav-links" aria-label="主导航">
-                <a href="#home">首页</a>
-                <a href="#arcade">游戏大厅</a>
-                <a href="#leaderboard">排行榜</a>
-                <a href="#audio">星域电台</a>
-                <a href="#about">关于</a>
+                <a href="#map">地图</a>
+                <a href="#howto">怎么玩</a>
+                <a href="#roadmap">下一步</a>
             </nav>
             <div class="nav-right">
-                <a href="#contact" class="btn btn-ghost btn-sm">联系我们</a>
+                <button class="btn btn-ink btn-sm" id="login-btn" type="button">👤 登录 / 注册</button>
                 <button class="menu-btn" id="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false">☰</button>
             </div>
         </div>
     </header>
 
-    <main>
-        <!-- ===== 首页 ===== -->
-        <section id="home" class="hero">
+    <main id="top">
+        <!-- ===== 主舞台：足迹地图 ===== -->
+        <section id="map" class="hero">
             <div class="container">
-                <div class="badge reveal">🛰 2026 · 互动实验室开放中 · 4 款新游戏上线</div>
-                <h1 class="reveal" style="--d:.08s">欢迎来到 AstroLab<br><span class="grad-anim">个人 AI 游乐场</span></h1>
-                <p class="hero-sub reveal" style="--d:.16s">4 款即点即玩的互动小游戏、实时合成的星域电台、每周更新的作品排行榜，<br class="hide-sm">还有一颗停不下来的 AI 好奇心。</p>
-                <div class="hero-btns reveal" style="--d:.24s">
-                    <a href="#arcade" class="btn">🎮 进入游戏大厅</a>
-                    <a href="#audio" class="btn btn-ghost">🎧 收听星域电台</a>
-                </div>
-                <div class="stats reveal" style="--d:.32s">
-                    <div class="stat"><b data-count="4">0</b><span>互动游戏</span></div>
-                    <div class="stat"><b data-count="128">0</b><span>入驻智能体</span></div>
-                    <div class="stat"><b data-count="42">0</b><span>创作者</span></div>
-                    <div class="stat"><b data-count="9.8" data-decimals="1">0</b><span>平均评分</span></div>
-                </div>
-            </div>
-            <a href="#arcade" class="scroll-hint" aria-label="向下滚动到游戏大厅">⌄</a>
-        </section>
-
-        <!-- ===== 互动实验室 · 游戏大厅 ===== -->
-        <section id="arcade" class="section">
-            <div class="container">
-                <div class="section-head reveal">
-                    <span class="kicker">INTERACTIVE LAB</span>
-                    <h2 class="section-title">互动实验室 · 游戏大厅</h2>
-                    <p class="section-sub">4 款即点即玩的小游戏 —— 无需下载、无需登录，每一款都藏着一点 AI 的小心思</p>
-                </div>
-
-                <div class="arcade-grid">
-                    <a class="game-card reveal" href="games/2048.html" style="--d:.04s">
-                        <div class="game-cover gc-1" aria-hidden="true">
-                            <span class="game-flag">益智</span>
-                            <span class="game-ico">🧩</span>
-                            <span class="game-cta">▶ 开始游戏</span>
-                        </div>
-                        <div class="game-body">
-                            <h3 class="game-title">2048 <em>· AI 版</em></h3>
-                            <p class="game-desc">滑动合并相同数字，冲击 2048；打不过？一键让 AI 代打，看它现场推演。</p>
-                            <div class="game-tags"><span>难度 ★☆☆</span><span class="hl">🤖 AI 代打</span></div>
-                            <div class="game-best" data-game="2048">还没玩过 · 点击开玩</div>
-                        </div>
-                    </a>
-
-                    <a class="game-card reveal" href="games/snake.html" style="--d:.09s">
-                        <div class="game-cover gc-2" aria-hidden="true">
-                            <span class="game-flag">街机</span>
-                            <span class="game-ico">🐍</span>
-                            <span class="game-cta">▶ 开始游戏</span>
-                        </div>
-                        <div class="game-body">
-                            <h3 class="game-title">贪吃蛇 <em>· AI 进化版</em></h3>
-                            <p class="game-desc">经典吃豆变长，也可以切到「看 AI 玩」，看它自己寻路、绕圈保命。</p>
-                            <div class="game-tags"><span>难度 ★☆☆</span><span class="hl">🤖 AI 寻路</span></div>
-                            <div class="game-best" data-game="snake">还没玩过 · 点击开玩</div>
-                        </div>
-                    </a>
-
-                    <a class="game-card reveal" href="games/tetris.html" style="--d:.14s">
-                        <div class="game-cover gc-3" aria-hidden="true">
-                            <span class="game-flag">街机</span>
-                            <span class="game-ico">🧱</span>
-                            <span class="game-cta">▶ 开始游戏</span>
-                        </div>
-                        <div class="game-body">
-                            <h3 class="game-title">俄罗斯方块 <em>· AI 外挂版</em></h3>
-                            <p class="game-desc">经典堆叠消行；开启外挂，看 AI 自动选位、旋转、瞬降，行云流水。</p>
-                            <div class="game-tags"><span>难度 ★★☆</span><span class="hl">🤖 AI 外挂</span></div>
-                            <div class="game-best" data-game="tetris">还没玩过 · 点击开玩</div>
-                        </div>
-                    </a>
-
-                    <a class="game-card reveal" href="games/gomoku.html" style="--d:.19s">
-                        <div class="game-cover gc-4" aria-hidden="true">
-                            <span class="game-flag">棋类</span>
-                            <span class="game-ico">⚫</span>
-                            <span class="game-cta">▶ 开始游戏</span>
-                        </div>
-                        <div class="game-body">
-                            <h3 class="game-title">五子棋 <em>· 挑战 AI</em></h3>
-                            <p class="game-desc">15×15 人机对战，三档难度：新手能赢，大师档……祝你好运。</p>
-                            <div class="game-tags"><span>难度 ★★☆</span><span class="hl">🤖 AI 对手</span></div>
-                            <div class="game-best" data-game="gomoku">还没玩过 · 点击开玩</div>
-                        </div>
-                    </a>
-                </div>
-                <p class="arcade-more reveal">🔭 更多游戏正在赶来的路上：扫雷 AI · Flappy Bird 神经网络版 · 真人还是 AI？ · 记忆翻牌 ……</p>
-            </div>
-        </section>
-
-        <!-- ===== 排行榜 ===== -->
-        <section id="leaderboard" class="section">
-            <div class="container">
-                <div class="section-head reveal">
-                    <span class="kicker">LEADERBOARD</span>
-                    <h2 class="section-title">每周作品排行榜</h2>
-                    <p class="section-sub">由全球评审团实时打分，每周一零点刷新</p>
-                </div>
-
-                <div class="chips reveal" role="tablist" aria-label="作品分类筛选">
-                    <button class="chip active" type="button" role="tab" aria-selected="true" data-filter="all">全部</button>
-                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="writing">写作</button>
-                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="art">绘画</button>
-                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="music">音乐</button>
-                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="chat">对话</button>
-                    <button class="chip" type="button" role="tab" aria-selected="false" data-filter="code">编程</button>
-                </div>
-
-                <div class="grid" id="cards">
-                    <!-- 作品 1 -->
-                    <article class="card reveal" data-cat="writing" style="--d:.04s">
-                        <div class="card-cover cover-1" aria-hidden="true">
-                            <span class="rank top1">#1</span>
-                            <span class="cat-tag">写作</span>
-                            <span class="cover-icon">🌠</span>
-                        </div>
-                        <div class="card-content">
-                            <h3 class="card-title">星落诗歌</h3>
-                            <p class="card-desc">由 Gemini Pro 驱动的星际叙事智能体，将宇宙奥秘转化为动人诗篇。</p>
-                            <div class="card-meta">
-                                <span class="card-author">@StarSeeker</span>
-                                <span class="card-score">评分: 9.8</span>
-                            </div>
-                        </div>
-                    </article>
-                    <!-- 作品 2 -->
-                    <article class="card reveal" data-cat="art" style="--d:.09s">
-                        <div class="card-cover cover-2" aria-hidden="true">
-                            <span class="rank top2">#2</span>
-                            <span class="cat-tag">绘画</span>
-                            <span class="cover-icon">🌆</span>
-                        </div>
-                        <div class="card-content">
-                            <h3 class="card-title">霓虹城</h3>
-                            <p class="card-desc">Sora 3.0 生成的赛博朋克城市场景，沉浸式体验未来主义视觉震撼。</p>
-                            <div class="card-meta">
-                                <span class="card-author">@CyberPunk</span>
-                                <span class="card-score">评分: 9.6</span>
-                            </div>
-                        </div>
-                    </article>
-                    <!-- 作品 3 -->
-                    <article class="card reveal" data-cat="art" style="--d:.14s">
-                        <div class="card-cover cover-3" aria-hidden="true">
-                            <span class="rank top3">#3</span>
-                            <span class="cat-tag">绘画</span>
-                            <span class="cover-icon">🪐</span>
-                        </div>
-                        <div class="card-content">
-                            <h3 class="card-title">梦境宇宙</h3>
-                            <p class="card-desc">DALL·E 4.5 创作的超现实梦境，融合了超现实主义与数字艺术的极致碰撞。</p>
-                            <div class="card-meta">
-                                <span class="card-author">@DreamWeaver</span>
-                                <span class="card-score">评分: 9.5</span>
-                            </div>
-                        </div>
-                    </article>
-                    <!-- 作品 4 -->
-                    <article class="card reveal" data-cat="music" style="--d:.06s">
-                        <div class="card-cover cover-4" aria-hidden="true">
-                            <span class="rank">#4</span>
-                            <span class="cat-tag">音乐</span>
-                            <span class="cover-icon">📡</span>
-                        </div>
-                        <div class="card-content">
-                            <h3 class="card-title">量子电台</h3>
-                            <p class="card-desc">永远不重复的生成式电台，每一次播放都是全球首演。</p>
-                            <div class="card-meta">
-                                <span class="card-author">@WaveRider</span>
-                                <span class="card-score">评分: 9.4</span>
-                            </div>
-                        </div>
-                    </article>
-                    <!-- 作品 5 -->
-                    <article class="card reveal" data-cat="chat" style="--d:.11s">
-                        <div class="card-cover cover-5" aria-hidden="true">
-                            <span class="rank">#5</span>
-                            <span class="cat-tag">对话</span>
-                            <span class="cover-icon">💌</span>
-                        </div>
-                        <div class="card-content">
-                            <h3 class="card-title">记忆信使</h3>
-                            <p class="card-desc">把散落的日常片段编织成信，帮你寄给重要的人。</p>
-                            <div class="card-meta">
-                                <span class="card-author">@MemoryKeeper</span>
-                                <span class="card-score">评分: 9.3</span>
-                            </div>
-                        </div>
-                    </article>
-                    <!-- 作品 6 -->
-                    <article class="card reveal" data-cat="code" style="--d:.16s">
-                        <div class="card-cover cover-6" aria-hidden="true">
-                            <span class="rank">#6</span>
-                            <span class="cat-tag">编程</span>
-                            <span class="cover-icon">🧪</span>
-                        </div>
-                        <div class="card-content">
-                            <h3 class="card-title">代码炼金术</h3>
-                            <p class="card-desc">把一句模糊的想法炼成能跑的原型，专治「我有个点子」。</p>
-                            <div class="card-meta">
-                                <span class="card-author">@CodeAlchemist</span>
-                                <span class="card-score">评分: 9.2</span>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-                <p class="empty-tip" id="empty-tip" hidden>这个分类暂时没有作品，换一个看看吧 ✨</p>
-            </div>
-        </section>
-
-        <!-- ===== 星域电台 ===== -->
-        <section id="audio" class="section">
-            <div class="container">
-                <div class="section-head reveal">
-                    <span class="kicker">STELLAR RADIO · 2.0</span>
-                    <h2 class="section-title">星域电台</h2>
-                    <p class="section-sub">四首永不重复的实时合成氛围音乐 —— 全部由你的浏览器现场演奏，没有任何音频文件</p>
-                </div>
-
-                <div class="radio reveal" id="radio">
-                    <div class="radio-head">
-                        <div class="disc" aria-hidden="true">✦</div>
-                        <div class="radio-now">
-                            <div class="np-label">正在播放</div>
-                            <div class="np-title" id="np-title">宇宙低鸣</div>
-                            <div class="np-desc" id="np-desc">55Hz 的深沉长音 + 中频和声垫，像漂浮在无重力的星云里</div>
-                        </div>
-                        <div class="eq" id="eq" aria-hidden="true"></div>
+                <div class="hero-copy reveal">
+                    <span class="badge">🗺️ FOOTPRINT MAP · 足迹地图</span>
+                    <h1>把走过的路<br><span class="hl">点亮成一张地图</span></h1>
+                    <p class="hero-sub">走到哪、拍到哪、录到哪 —— 定位、照片、语音、时间地点，全部钉在中国地图上。无聊的时候，右下角还有游戏和收音机。</p>
+                    <div class="hero-btns">
+                        <button class="btn btn-purple" id="locate-btn" type="button">📍 定位我的位置</button>
+                        <a class="btn btn-gold" href="#howto">🧭 看看怎么玩</a>
                     </div>
-                    <div class="radio-controls">
-                        <button id="play-btn" class="play-btn" type="button" aria-label="播放" title="播放">▶</button>
-                        <label class="volume">
-                            <span aria-hidden="true">🔈</span>
-                            <input id="volume" type="range" min="0" max="100" value="70" aria-label="音量">
-                        </label>
+                </div>
+
+                <div class="map-card reveal">
+                    <div class="map-toolbar">
+                        <div class="map-title">
+                            <span class="map-title-ico" aria-hidden="true">🧭</span>
+                            <div>
+                                <b>中国 · 足迹地图</b>
+                                <small>34 个省级行政区 · 点一点试试看</small>
+                            </div>
+                        </div>
+                        <div class="map-stat" id="map-stat">✨ 示例记忆 7 个</div>
                     </div>
-                    <div class="track-tabs" role="tablist" aria-label="曲目">
-                        <button class="track-tab active" type="button" role="tab" aria-selected="true" data-track="space"><b>🌌 宇宙低鸣</b><small>深空长音 · 像漂在星云里</small></button>
-                        <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="rain"><b>🌧 星雨</b><small>细雨白噪 + 风铃 · 适合发呆</small></button>
-                        <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="neon"><b>🌆 霓虹脉冲</b><small>合成器琶音 · 复古夜行曲</small></button>
-                        <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="ocean"><b>🌊 深海潮汐</b><small>海浪起伏 + 鲸歌 · 适合放空</small></button>
+                    <div class="map-wrap">
+                        <div class="map-stage" id="map-stage"></div>
+                        <div class="map-tooltip" id="map-tooltip" hidden></div>
+                        <div class="map-note">示例预览 · 真实打卡即将开放</div>
                     </div>
-                    <p class="radio-tip">💡 所有声音都由浏览器实时合成（0 个音频文件），旁边的频谱条会跟着声音实时跳动 · 戴耳机效果更佳</p>
+                    <div class="map-footer">
+                        <span>💡 点省份看名字 · 点彩色圆点打开示例记忆卡</span>
+                        <span class="map-picked" id="prov-picked">当前选中：—</span>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- ===== 关于 ===== -->
-        <section id="about" class="section">
+        <!-- ===== 怎么玩 ===== -->
+        <section id="howto" class="section">
             <div class="container">
                 <div class="section-head reveal">
-                    <span class="kicker">ABOUT</span>
-                    <h2 class="section-title">关于我们</h2>
+                    <span class="kicker kicker-purple">HOW IT WORKS</span>
+                    <h2>四步，把你的足迹钉在地图上</h2>
+                    <p class="section-sub">网页打开就能用，不用下载 App</p>
                 </div>
-                <p class="about-text reveal">AstroLab 是一个会生长的个人 AI 游乐场：互动实验室里的小游戏、实时合成的星域电台、每周更新的作品排行榜，还会不定时冒出新的实验。这里没有高深门槛，只有好玩与好奇 —— 让机器去计算，让人类去好奇。</p>
 
-                <div class="quote-box reveal">
-                    <div class="quote-label">AI 灵感签</div>
-                    <p class="quote-text" id="quote-text">点击下方按钮，抽一句今日智能体箴言</p>
-                    <button class="btn btn-ghost" id="quote-btn" type="button">🎲 抽一句</button>
+                <div class="steps">
+                    <div class="step step-purple reveal" style="--d:.04s">
+                        <span class="step-no">01</span>
+                        <span class="step-ico" aria-hidden="true">🧭</span>
+                        <h3>打开地图</h3>
+                        <p>点「定位我的位置」，用你手机的 GPS 自动找到你；定位不准，也可以直接点地图选位置。</p>
+                    </div>
+                    <div class="step step-gold reveal" style="--d:.09s">
+                        <span class="step-no">02</span>
+                        <span class="step-ico" aria-hidden="true">📷</span>
+                        <h3>拍一张 · 录一段</h3>
+                        <p>上传当前地点的照片，再按住录几句语音 —— 想说什么就说什么。</p>
+                    </div>
+                    <div class="step step-blue reveal" style="--d:.14s">
+                        <span class="step-no">03</span>
+                        <span class="step-ico" aria-hidden="true">🕒</span>
+                        <h3>自动盖时间戳</h3>
+                        <p>时间、经纬度、地名自动记下来：何时、何地、发生了什么，一目了然。</p>
+                    </div>
+                    <div class="step step-red reveal" style="--d:.19s">
+                        <span class="step-no">04</span>
+                        <span class="step-ico" aria-hidden="true">📍</span>
+                        <h3>点亮你的地图</h3>
+                        <p>每个打卡点变成地图上的一颗彩色圆点，去过的地方一个个被点亮。</p>
+                    </div>
+                </div>
+
+                <div class="coming reveal">
+                    <span class="coming-ico" aria-hidden="true">🚧</span>
+                    <div>
+                        <b>正在搭建：账号登录 + 云端存档</b>
+                        <p>下一版会接入真正的账号密码登录（方案 B）：登录后足迹、照片和语音跟着账号走，手机和电脑自动同步。<a href="#roadmap">看路线图 →</a></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== 路线图 ===== -->
+        <section id="roadmap" class="section">
+            <div class="container">
+                <div class="section-head reveal">
+                    <span class="kicker kicker-orange">ROADMAP</span>
+                    <h2>接下来会发生什么</h2>
+                    <p class="section-sub">一步一步来，先把地图搭好，再往里装故事</p>
+                </div>
+                <div class="road-grid">
+                    <div class="road-card road-now reveal" style="--d:.04s">
+                        <span class="road-tag">现在</span>
+                        <h3>🗺️ 地图开张</h3>
+                        <ul>
+                            <li>✅ 彩色中国地图，可点可看</li>
+                            <li>✅ 7 张示例记忆卡先看看效果</li>
+                            <li>✅ 右下角：游戏角 + 收音机</li>
+                        </ul>
+                    </div>
+                    <div class="road-card road-next reveal" style="--d:.1s">
+                        <span class="road-tag">下一步</span>
+                        <h3>🔐 真正打卡</h3>
+                        <ul>
+                            <li>👉 账号密码登录（云端存档）</li>
+                            <li>👉 定位 / 选点打卡</li>
+                            <li>👉 上传照片 + 录语音 + 时间戳</li>
+                            <li>👉 省份点亮进度</li>
+                        </ul>
+                    </div>
+                    <div class="road-card road-later reveal" style="--d:.16s">
+                        <span class="road-tag">以后</span>
+                        <h3>✨ 越玩越好玩</h3>
+                        <ul>
+                            <li>🌠 足迹时间轴与年度回顾</li>
+                            <li>🎁 随机抽一张旧回忆盲盒</li>
+                            <li>👨‍👩‍👧 亲友共享地图 / 只读分享</li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </section>
     </main>
 
-    <footer id="contact">
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-brand">
-                    <div class="footer-logo">✦ AstroLab</div>
-                    <p class="footer-slogan">探索、创造、玩耍 —— 保持好奇，这里永远有新东西。</p>
-                </div>
-                <nav class="footer-links" aria-label="页脚导航">
-                    <a href="#home">首页</a>
-                    <a href="#arcade">游戏大厅</a>
-                    <a href="#leaderboard">排行榜</a>
-                    <a href="#audio">星域电台</a>
-                    <a href="#about">关于</a>
-                </nav>
-                <div class="social-links">
-                    <a href="https://github.com/QiuZW2026/desktop-tutorial" target="_blank" rel="noopener">GitHub</a>
-                    <span aria-hidden="true">|</span>
-                    <a href="#home">回到顶部 ↑</a>
-                </div>
+    <footer id="about">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <div class="footer-logo"><span aria-hidden="true">📍</span> 足迹地图</div>
+                <p>记录你走过的每一寸土地。</p>
             </div>
-            <div class="copyright">&copy; 2026 AstroLab · 星域实验室 · Built with curiosity</div>
+            <nav class="footer-links" aria-label="页脚导航">
+                <a href="#map">地图</a>
+                <a href="#howto">怎么玩</a>
+                <a href="#roadmap">下一步</a>
+                <a href="https://github.com/QiuZW2026/desktop-tutorial" target="_blank" rel="noopener">GitHub</a>
+            </nav>
+            <div class="copyright">&copy; 2026 足迹地图 · Built with curiosity</div>
         </div>
     </footer>
 
+    <!-- ===== 角落口袋：游戏 / 收音机（二级小功能） ===== -->
+    <div class="dock" aria-label="小功能入口">
+        <button class="dock-btn dock-games" id="dock-games" type="button" aria-expanded="false" aria-controls="drawer-games">🎮 <span>游戏</span></button>
+        <button class="dock-btn dock-radio" id="dock-radio" type="button" aria-expanded="false" aria-controls="drawer-radio">📻 <span>收音机</span><i class="dock-live" aria-hidden="true"></i></button>
+    </div>
+
+    <div class="drawer-mask" id="drawer-mask" hidden></div>
+
+    <!-- 游戏抽屉 -->
+    <aside class="drawer drawer-games" id="drawer-games" aria-hidden="true" aria-label="游戏角">
+        <div class="drawer-head">
+            <div>
+                <span class="drawer-kicker">GAME CORNER</span>
+                <h3>🎮 游戏角</h3>
+                <p>无聊的时候，随时来一局</p>
+            </div>
+            <button class="drawer-close" type="button" data-close-drawer aria-label="关闭游戏角">✕</button>
+        </div>
+        <div class="drawer-body">
+            <div class="game-list">
+                <a class="game-row" href="games/2048.html">
+                    <span class="game-ico gi-1" aria-hidden="true">🧩</span>
+                    <span class="game-info">
+                        <b>2048 <em>· AI 版</em></b>
+                        <small>滑动合并数字，打不过还能让 AI 代打</small>
+                        <span class="game-best" data-game="2048">还没玩过 · 点击开玩</span>
+                    </span>
+                    <span class="game-go" aria-hidden="true">▶</span>
+                </a>
+                <a class="game-row" href="games/snake.html">
+                    <span class="game-ico gi-2" aria-hidden="true">🐍</span>
+                    <span class="game-info">
+                        <b>贪吃蛇 <em>· AI 寻路</em></b>
+                        <small>经典吃豆变长，也可以看 AI 自己玩</small>
+                        <span class="game-best" data-game="snake">还没玩过 · 点击开玩</span>
+                    </span>
+                    <span class="game-go" aria-hidden="true">▶</span>
+                </a>
+                <a class="game-row" href="games/tetris.html">
+                    <span class="game-ico gi-3" aria-hidden="true">🧱</span>
+                    <span class="game-info">
+                        <b>俄罗斯方块 <em>· AI 外挂</em></b>
+                        <small>堆叠消行，开启外挂看 AI 自动摆位</small>
+                        <span class="game-best" data-game="tetris">还没玩过 · 点击开玩</span>
+                    </span>
+                    <span class="game-go" aria-hidden="true">▶</span>
+                </a>
+                <a class="game-row" href="games/gomoku.html">
+                    <span class="game-ico gi-4" aria-hidden="true">⚫</span>
+                    <span class="game-info">
+                        <b>五子棋 <em>· 挑战 AI</em></b>
+                        <small>15×15 人机对战，三档难度任选</small>
+                        <span class="game-best" data-game="gomoku">还没玩过 · 点击开玩</span>
+                    </span>
+                    <span class="game-go" aria-hidden="true">▶</span>
+                </a>
+            </div>
+            <p class="drawer-tip">无需登录 · 最高分自动保存在本机</p>
+        </div>
+    </aside>
+
+    <!-- 收音机抽屉 -->
+    <aside class="drawer drawer-radio" id="drawer-radio" aria-hidden="true" aria-label="收音机">
+        <div class="drawer-head">
+            <div>
+                <span class="drawer-kicker">RADIO</span>
+                <h3>📻 收音机</h3>
+                <p>四首实时合成的小电台，点开就响</p>
+            </div>
+            <button class="drawer-close" type="button" data-close-drawer aria-label="关闭收音机">✕</button>
+        </div>
+        <div class="drawer-body">
+            <div class="radio" id="radio">
+                <div class="radio-now">
+                    <div class="np-label">正在播放</div>
+                    <div class="np-title" id="np-title">云海日出</div>
+                    <div class="np-desc" id="np-desc">温暖的合成器长音 + 和声垫，像清晨漫过山顶的云海</div>
+                    <div class="eq" id="eq" aria-hidden="true"></div>
+                </div>
+                <div class="radio-controls">
+                    <button id="play-btn" class="play-btn" type="button" aria-label="播放" title="播放">▶</button>
+                    <label class="volume">
+                        <span aria-hidden="true">🔈</span>
+                        <input id="volume" type="range" min="0" max="100" value="70" aria-label="音量">
+                    </label>
+                </div>
+                <div class="track-tabs" role="tablist" aria-label="曲目">
+                    <button class="track-tab active" type="button" role="tab" aria-selected="true" data-track="space"><b>🌅 云海日出</b><small>温暖长音 · 像清晨的云海</small></button>
+                    <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="rain"><b>🌧 雨夜窗边</b><small>细雨白噪 + 风铃 · 适合发呆</small></button>
+                    <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="neon"><b>🌆 霓虹街角</b><small>合成器琶音 · 复古夜行曲</small></button>
+                    <button class="track-tab" type="button" role="tab" aria-selected="false" data-track="ocean"><b>🌊 深海潮汐</b><small>海浪起伏 + 鲸歌 · 适合放空</small></button>
+                </div>
+                <p class="radio-tip">💡 声音全部由浏览器现场合成（0 个音频文件）· 关掉面板也会继续放</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 记忆卡弹窗 -->
+    <div class="modal" id="memory-modal" hidden>
+        <div class="modal-card memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-title">
+            <button class="modal-close" id="memory-close" type="button" aria-label="关闭记忆卡">✕</button>
+            <div class="memory-cover" id="memory-cover">
+                <span class="memory-emoji" id="memory-emoji" aria-hidden="true">🐼</span>
+                <span class="memory-badge">示例记忆</span>
+            </div>
+            <div class="memory-body">
+                <h3 id="memory-title">熊猫基地的早晨</h3>
+                <div class="memory-meta">
+                    <span class="chip-meta" id="memory-place">📍 四川 · 成都</span>
+                    <span class="chip-meta" id="memory-time">🕒 2026.05.03 09:30</span>
+                </div>
+                <p class="memory-desc" id="memory-desc"></p>
+                <div class="memory-audio" aria-hidden="true">
+                    <span class="ma-ico">🎙️</span>
+                    <span class="ma-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                    <span class="ma-dur" id="memory-dur">0:08</span>
+                </div>
+                <p class="memory-note">这张卡是示例样式，真实打卡（照片 + 语音 + 时间地点）下一版上线。</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通用提示弹窗 -->
+    <div class="modal" id="notice-modal" hidden>
+        <div class="modal-card notice-card" role="dialog" aria-modal="true" aria-labelledby="notice-title">
+            <button class="modal-close" id="notice-close" type="button" aria-label="关闭提示">✕</button>
+            <div class="notice-emoji" id="notice-emoji" aria-hidden="true">🚧</div>
+            <h3 id="notice-title">正在搭建中</h3>
+            <p id="notice-text"></p>
+            <button class="btn btn-purple" id="notice-ok" type="button">知道啦</button>
+        </div>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="map-data.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

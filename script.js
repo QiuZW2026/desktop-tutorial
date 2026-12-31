@@ -1,8 +1,7 @@
 /* =========================================================
-   AstroLab 星域 2.0 交互脚本
-   - 顶部导航 / 滚动显现 / 数字滚动 / 星空粒子背景
-   - 游戏大厅最高分 / 作品分类筛选 / 星域电台 2.0（Web Audio 实时合成 + 实时频谱）
-   - 灵感签 / 彩蛋
+   足迹地图 · 交互脚本
+   - 彩色中国地图（省份数据见 map-data.js）/ 示例记忆卡
+   - 角落口袋抽屉：游戏角 / 收音机（Web Audio 实时合成 + 实时频谱）
    ========================================================= */
 (() => {
     'use strict';
@@ -22,14 +21,15 @@
         toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 
+    function syncScrollLock() {
+        const locked = $$('.drawer.open').length > 0 || $$('.modal').some((m) => !m.hidden);
+        document.body.classList.toggle('no-scroll', locked);
+    }
+
     /* ---------- 导航栏 + 移动端菜单 ---------- */
     function initHeader() {
         const header = $('#site-header');
         if (!header) return;
-        const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 24);
-        window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
-
         const btn = $('#menu-btn');
         if (btn) {
             btn.addEventListener('click', () => {
@@ -58,136 +58,211 @@
                     io.unobserve(en.target);
                 }
             });
-        }, { threshold: 0.1, rootMargin: '0px 0px -36px 0px' });
+        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
         els.forEach((el) => io.observe(el));
     }
 
-    /* ---------- 首页数字滚动 ---------- */
-    function initStats() {
-        const nums = $$('.stat b[data-count]');
-        if (!nums.length) return;
-        const animate = (el) => {
-            const target = parseFloat(el.dataset.count || '0');
-            const decimals = parseInt(el.dataset.decimals || '0', 10);
-            if (reduceMotion) { el.textContent = target.toFixed(decimals); return; }
-            const dur = 1400;
-            const start = performance.now();
-            const tick = (now) => {
-                const p = Math.min(1, (now - start) / dur);
-                const eased = 1 - Math.pow(1 - p, 3);
-                el.textContent = (target * eased).toFixed(decimals);
-                if (p < 1) requestAnimationFrame(tick);
-            };
-            requestAnimationFrame(tick);
+    /* =========================================================
+       足迹地图：彩色中国地图 + 示例记忆卡
+       ========================================================= */
+    const DEMO_PINS = [
+        { city: '北京', prov: '北京市', emoji: '🏮', title: '胡同里的第一场雪', place: '北京 · 东城区', time: '2026.01.18 14:20', desc: '下雪的午后，胡同口飘着糖炒栗子的味道。房东阿姨说，这是今年最像冬天的一天。', dur: '0:12', g: ['#8B5CF6', '#FF5FA8'] },
+        { city: '哈尔滨', prov: '黑龙江省', emoji: '❄️', title: '冰雪大世界冻红了鼻子', place: '黑龙江 · 哈尔滨', time: '2026.01.05 19:40', desc: '零下 26 度，手里举着马迭尔冰棍，四周全是会发光的冰城堡。', dur: '0:09', g: ['#2F6BFF', '#22B8E6'] },
+        { city: '西安', prov: '陕西省', emoji: '🥟', title: '回民街的肉夹馍', place: '陕西 · 西安', time: '2026.04.12 12:10', desc: '排了二十分钟的队，第一口就觉得值。老板说，馍要现烤的才脆。', dur: '0:07', g: ['#FF4B4B', '#FF7A1A'] },
+        { city: '成都', prov: '四川省', emoji: '🐼', title: '熊猫基地的早晨', place: '四川 · 成都', time: '2026.05.03 09:30', desc: '八点半，两只滚滚刚开始啃竹子，围观群众比熊猫还激动。', dur: '0:15', g: ['#25C685', '#22B8E6'] },
+        { city: '拉萨', prov: '西藏自治区', emoji: '🏔️', title: '布达拉宫下的阳光', place: '西藏 · 拉萨', time: '2026.07.21 16:05', desc: '云很低，阳光很晒，转经的人走得不紧不慢。', dur: '0:11', g: ['#FFB81F', '#FF4B4B'] },
+        { city: '上海', prov: '上海市', emoji: '🌃', title: '外滩的晚风', place: '上海 · 黄浦', time: '2026.03.02 19:45', desc: '轮渡靠岸的时候，对岸的灯刚好全亮起来。风有点大，但值得。', dur: '0:08', g: ['#7C4DFF', '#2F6BFF'] },
+        { city: '广州', prov: '广东省', emoji: '🍵', title: '一盅两件的早茶', place: '广东 · 广州', time: '2026.08.09 08:40', desc: '虾饺、凤爪、流沙包，一壶普洱喝到中午。阿姨说，慢慢饮啦。', dur: '0:10', g: ['#FF7A1A', '#FFB81F'] }
+    ];
+
+    function initMap() {
+        const stage = $('#map-stage');
+        const data = window.CHINA_MAP;
+        if (!stage || !data) return;
+
+        const NS = 'http://www.w3.org/2000/svg';
+        const mk = (tag, attrs) => {
+            const el = document.createElementNS(NS, tag);
+            if (attrs) Object.keys(attrs).forEach((k) => el.setAttribute(k, attrs[k]));
+            return el;
         };
-        if (!('IntersectionObserver' in window)) { nums.forEach(animate); return; }
-        const io = new IntersectionObserver((entries) => {
-            entries.forEach((en) => {
-                if (en.isIntersecting) { animate(en.target); io.unobserve(en.target); }
+
+        const svg = mk('svg', {
+            viewBox: '0 0 ' + data.w + ' ' + data.h,
+            id: 'china-map',
+            role: 'img',
+            'aria-label': '中国地图：点击省份查看，点击彩色圆点打开示例记忆卡'
+        });
+
+        const gProv = mk('g');
+        data.provinces.forEach((p) => {
+            const g = mk('g', { 'class': 'prov' });
+            g.dataset.id = p.id;
+            g.dataset.name = p.name;
+            g.dataset.short = p.short;
+            const path = mk('path', { d: p.d, fill: p.color, 'fill-rule': 'evenodd' });
+            g.appendChild(path);
+            gProv.appendChild(g);
+        });
+        svg.appendChild(gProv);
+
+        /* 南海诸岛插图 */
+        const inset = data.inset;
+        const ig = mk('g', { 'class': 'inset-box', transform: 'translate(' + (data.w - inset.w - 10) + ',' + (data.h - inset.h - 10) + ')' });
+        ig.appendChild(mk('rect', { 'class': 'inset-bg', x: 0, y: 0, width: inset.w, height: inset.h, rx: 8 }));
+        inset.frame.forEach((d) => ig.appendChild(mk('path', { 'class': 'inset-jd', d: d })));
+        inset.dots.forEach((pt) => ig.appendChild(mk('circle', { 'class': 'inset-dot', cx: pt[0], cy: pt[1], r: 1.3 })));
+        const label = mk('text', { 'class': 'inset-label', x: inset.w / 2, y: inset.h - 6, 'text-anchor': 'middle' });
+        label.textContent = '南海诸岛';
+        ig.appendChild(label);
+        svg.appendChild(ig);
+
+        stage.appendChild(svg);
+
+        /* 示例记忆点图层 */
+        const layer = document.createElement('div');
+        layer.className = 'pin-layer';
+        layer.style.position = 'absolute';
+        layer.style.inset = '0';
+        stage.appendChild(layer);
+
+        const provPins = {};
+        const pinEls = [];
+        DEMO_PINS.forEach((pin, i) => {
+            const xy = data.cities[pin.city];
+            if (!xy) return;
+            provPins[pin.prov] = (provPins[pin.prov] || 0) + 1;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'map-pin';
+            btn.style.left = (xy[0] / data.w * 100) + '%';
+            btn.style.top = (xy[1] / data.h * 100) + '%';
+            btn.style.animationDelay = (0.15 + i * 0.08) + 's';
+            btn.setAttribute('aria-label', '示例记忆：' + pin.title);
+            btn.innerHTML = '<span class="pin-pulse"></span><span class="pin-bubble" style="background:' + pin.g[0] + '">' + pin.emoji + '</span>';
+            layer.appendChild(btn);
+            pinEls.push({ btn: btn, pin: pin });
+        });
+
+        const provEls = $$('.prov', svg);
+        const tooltip = $('#map-tooltip');
+        const picked = $('#prov-picked');
+        const wrap = tooltip ? tooltip.parentElement : null;
+        const memoryModal = $('#memory-modal');
+
+        function provShort(name) {
+            const g = provEls.find((el) => el.dataset.name === name);
+            return g ? g.dataset.short : name;
+        }
+
+        function selectProvince(name) {
+            provEls.forEach((g) => g.classList.toggle('active', g.dataset.name === name));
+            const count = provPins[name] || 0;
+            if (picked) {
+                picked.textContent = '当前选中：' + provShort(name) + (count ? ' · 示例记忆 ' + count + ' 个' : ' · 还没点亮 🌱');
+            }
+        }
+
+        function clearPinActive() {
+            pinEls.forEach((o) => o.btn.classList.remove('active'));
+        }
+
+        function openMemory(pin, btn) {
+            if (!memoryModal) return;
+            clearPinActive();
+            if (btn) btn.classList.add('active');
+            $('#memory-emoji').textContent = pin.emoji;
+            $('#memory-title').textContent = pin.title;
+            $('#memory-place').textContent = '📍 ' + pin.place;
+            $('#memory-time').textContent = '🕒 ' + pin.time;
+            $('#memory-desc').textContent = pin.desc;
+            $('#memory-dur').textContent = pin.dur;
+            const cover = $('#memory-cover');
+            cover.style.setProperty('--g1', pin.g[0]);
+            cover.style.setProperty('--g2', pin.g[1]);
+            memoryModal.hidden = false;
+            syncScrollLock();
+        }
+
+        function closeMemory() {
+            if (memoryModal) memoryModal.hidden = true;
+            clearPinActive();
+            syncScrollLock();
+        }
+
+        pinEls.forEach((o) => o.btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectProvince(o.pin.prov);
+            openMemory(o.pin, o.btn);
+        }));
+
+        if (memoryModal) {
+            const mc = $('#memory-close');
+            if (mc) mc.addEventListener('click', closeMemory);
+            memoryModal.addEventListener('click', (e) => { if (e.target === memoryModal) closeMemory(); });
+        }
+
+        provEls.forEach((g) => {
+            g.addEventListener('mousemove', (e) => {
+                if (!tooltip || !wrap) return;
+                const name = g.dataset.name;
+                const count = provPins[name] || 0;
+                tooltip.innerHTML = g.dataset.short + '<small>' + (count ? '✨ 示例记忆 ' + count + ' 个' : '还没点亮') + '</small>';
+                tooltip.hidden = false;
+                const r = wrap.getBoundingClientRect();
+                tooltip.style.left = (e.clientX - r.left) + 'px';
+                tooltip.style.top = (e.clientY - r.top) + 'px';
             });
-        }, { threshold: 0.4 });
-        nums.forEach((el) => io.observe(el));
+            g.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
+            g.addEventListener('click', () => selectProvince(g.dataset.name));
+        });
+
+        /* 离开地图区域时隐藏提示 */
+        svg.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
     }
 
-    /* ---------- 星空背景 + 点击粒子 ---------- */
-    function initFX() {
-        const canvas = $('#fx');
-        if (!canvas) return;
-        const c2d = canvas.getContext('2d');
-        if (!c2d) return;
+    /* =========================================================
+       角落口袋：游戏角 / 收音机 抽屉
+       ========================================================= */
+    function initDrawers() {
+        const mask = $('#drawer-mask');
+        const drawers = { games: $('#drawer-games'), radio: $('#drawer-radio') };
+        const btns = { games: $('#dock-games'), radio: $('#dock-radio') };
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        let W = 0;
-        let H = 0;
-        let stars = [];
-        const parts = [];
-        const COLORS = ['#00d4ff', '#818cf8', '#f472b6', '#fde68a'];
-
-        function resize() {
-            W = window.innerWidth;
-            H = window.innerHeight;
-            canvas.width = Math.floor(W * dpr);
-            canvas.height = Math.floor(H * dpr);
-            canvas.style.width = W + 'px';
-            canvas.style.height = H + 'px';
-            c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const count = Math.min(220, Math.floor((W * H) / 9000));
-            stars = [];
-            for (let i = 0; i < count; i++) {
-                stars.push({
-                    x: Math.random() * W,
-                    y: Math.random() * H,
-                    r: Math.random() * 1.2 + 0.3,
-                    a: Math.random() * 0.55 + 0.25,
-                    sp: Math.random() * 1.4 + 0.4,
-                    ph: Math.random() * Math.PI * 2
-                });
-            }
+        function closeAll() {
+            Object.keys(drawers).forEach((k) => {
+                if (!drawers[k]) return;
+                drawers[k].classList.remove('open');
+                drawers[k].setAttribute('aria-hidden', 'true');
+                if (btns[k]) btns[k].setAttribute('aria-expanded', 'false');
+            });
+            if (mask) mask.hidden = true;
+            syncScrollLock();
         }
 
-        function drawStars(time) {
-            c2d.clearRect(0, 0, W, H);
-            c2d.fillStyle = '#cfe6ff';
-            for (let i = 0; i < stars.length; i++) {
-                const s = stars[i];
-                const tw = reduceMotion ? 1 : (0.55 + 0.45 * Math.sin(time * 0.001 * s.sp + s.ph));
-                c2d.globalAlpha = s.a * tw;
-                c2d.beginPath();
-                c2d.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                c2d.fill();
-            }
-            c2d.globalAlpha = 1;
+        function open(k) {
+            Object.keys(drawers).forEach((n) => {
+                if (!drawers[n]) return;
+                const on = n === k;
+                drawers[n].classList.toggle('open', on);
+                drawers[n].setAttribute('aria-hidden', on ? 'false' : 'true');
+                if (btns[n]) btns[n].setAttribute('aria-expanded', on ? 'true' : 'false');
+            });
+            if (mask) mask.hidden = false;
+            syncScrollLock();
         }
 
-        function burst(x, y) {
-            if (reduceMotion) return;
-            for (let i = 0; i < 14; i++) {
-                const ang = Math.random() * Math.PI * 2;
-                const sp = Math.random() * 2.6 + 0.6;
-                parts.push({
-                    x, y,
-                    vx: Math.cos(ang) * sp,
-                    vy: Math.sin(ang) * sp - 0.6,
-                    life: 1,
-                    r: Math.random() * 2 + 1,
-                    c: COLORS[i % COLORS.length]
-                });
-            }
-            if (parts.length > 260) parts.splice(0, parts.length - 260);
-        }
-
-        window.addEventListener('pointerdown', (e) => burst(e.clientX, e.clientY), { passive: true });
-
-        let resizeTimer = null;
-        window.addEventListener('resize', () => {
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(resize, 150);
+        Object.keys(btns).forEach((k) => {
+            if (!btns[k] || !drawers[k]) return;
+            btns[k].addEventListener('click', () => {
+                if (drawers[k].classList.contains('open')) closeAll();
+                else open(k);
+            });
         });
-        resize();
 
-        if (reduceMotion) { drawStars(0); return; }
-
-        function frame(time) {
-            drawStars(time);
-            for (let i = parts.length - 1; i >= 0; i--) {
-                const p = parts[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.vy += 0.045;
-                p.vx *= 0.985;
-                p.vy *= 0.985;
-                p.life -= 0.022;
-                if (p.life <= 0) { parts.splice(i, 1); continue; }
-                c2d.globalAlpha = Math.max(0, p.life);
-                c2d.fillStyle = p.c;
-                c2d.beginPath();
-                c2d.arc(p.x, p.y, p.r * p.life + 0.4, 0, Math.PI * 2);
-                c2d.fill();
-            }
-            c2d.globalAlpha = 1;
-            requestAnimationFrame(frame);
-        }
-        requestAnimationFrame(frame);
+        if (mask) mask.addEventListener('click', closeAll);
+        $$('[data-close-drawer]').forEach((b) => b.addEventListener('click', closeAll));
+        closeAll();
     }
 
     /* ---------- 游戏大厅：读取本机最高分 / 战绩 ---------- */
@@ -220,59 +295,83 @@
         });
     }
 
-    /* ---------- 排行榜分类筛选 ---------- */
-    function initFilter() {
-        const chips = $$('.chip');
-        const cards = $$('#cards .card');
-        const emptyTip = $('#empty-tip');
-        if (!chips.length || !cards.length) return;
+    /* ---------- 提示弹窗：登录 / 定位（即将开放） ---------- */
+    function initNotices() {
+        const modal = $('#notice-modal');
+        if (!modal) return;
+        const hide = () => {
+            modal.hidden = true;
+            syncScrollLock();
+        };
+        const show = (emoji, title, text) => {
+            $('#notice-emoji').textContent = emoji;
+            $('#notice-title').textContent = title;
+            $('#notice-text').textContent = text;
+            modal.hidden = false;
+            syncScrollLock();
+        };
+        const closeBtn = $('#notice-close');
+        const okBtn = $('#notice-ok');
+        if (closeBtn) closeBtn.addEventListener('click', hide);
+        if (okBtn) okBtn.addEventListener('click', hide);
+        modal.addEventListener('click', (e) => { if (e.target === modal) hide(); });
 
-        chips.forEach((chip) => chip.addEventListener('click', () => {
-            chips.forEach((c) => {
-                const on = c === chip;
-                c.classList.toggle('active', on);
-                c.setAttribute('aria-selected', on ? 'true' : 'false');
-            });
-            const f = chip.dataset.filter || 'all';
-            let shown = 0;
-            cards.forEach((card) => {
-                const ok = f === 'all' || card.dataset.cat === f;
-                card.classList.toggle('hidden', !ok);
-                card.classList.remove('pop');
-                if (ok) {
-                    shown++;
-                    void card.offsetWidth;
-                    card.classList.add('pop');
-                }
-            });
-            if (emptyTip) emptyTip.hidden = shown !== 0;
-        }));
+        const loginBtn = $('#login-btn');
+        if (loginBtn) {
+            loginBtn.addEventListener('click', () => show(
+                '🔐', '账号登录正在搭建中',
+                '下一版会接入真正的账号密码登录（方案 B · 云端存档）：登录后，你的足迹、照片和语音跟着账号走，手机和电脑自动同步。现在先逛逛地图和游戏角吧！'
+            ));
+        }
+        const locateBtn = $('#locate-btn');
+        if (locateBtn) {
+            locateBtn.addEventListener('click', () => show(
+                '📍', '定位打卡正在搭建中',
+                '下一步会上线真正的定位 + 上传照片/语音 + 自动时间地点戳。到时候点一下「定位我的位置」，你的第一枚足迹就会钉在地图上！'
+            ));
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (!modal.hidden) { hide(); return; }
+            const mem = $('#memory-modal');
+            if (mem && !mem.hidden) {
+                const mc = $('#memory-close');
+                if (mc) mc.click();
+                return;
+            }
+            const opened = $('.drawer.open');
+            if (opened) {
+                const c = $('[data-close-drawer]', opened);
+                if (c) c.click();
+            }
+        });
     }
 
     /* =========================================================
-       星域电台：Web Audio 实时合成（没有任何音频文件）
+       收音机：Web Audio 实时合成（没有任何音频文件）
        ========================================================= */
     const radio = (() => {
         const AC = window.AudioContext || window.webkitAudioContext;
         const tracks = {
             space: {
-                name: '宇宙低鸣',
-                desc: '55Hz 的深沉长音 + 中频和声垫，像漂浮在无重力的星云里',
+                name: '云海日出',
+                desc: '温暖的合成器长音 + 和声垫，像清晨漫过山顶的云海',
                 build: buildSpace
             },
             rain: {
-                name: '星雨',
-                desc: '细雨白噪 + 随机落下的五声音阶风铃',
+                name: '雨夜窗边',
+                desc: '细雨白噪 + 随机落下的五声音阶风铃，适合发呆',
                 build: buildRain
             },
             neon: {
-                name: '霓虹脉冲',
-                desc: '合成器琶音在 Am–F–C–G 间循环，复古未来夜行曲',
+                name: '霓虹街角',
+                desc: '合成器琶音在 Am–F–C–G 间循环，复古夜行曲',
                 build: buildNeon
             },
             ocean: {
                 name: '深海潮汐',
-                desc: '缓慢起伏的海浪白噪 + 远处的鲸歌滑音，最适合放空',
+                desc: '缓慢起伏的海浪白噪 + 远处的鲸歌滑音，适合放空',
                 build: buildOcean
             }
         };
@@ -852,6 +951,8 @@
 
             function setPlayingUI() {
                 root.classList.toggle('playing', playing);
+                const dockBtn = $('#dock-radio');
+                if (dockBtn) dockBtn.classList.toggle('playing', playing);
                 if (playBtn) {
                     playBtn.textContent = playing ? '⏸' : '▶';
                     playBtn.setAttribute('aria-label', playing ? '暂停' : '播放');
@@ -916,76 +1017,15 @@
         return { initUI };
     })();
 
-    /* ---------- AI 灵感签 ---------- */
-    function initQuote() {
-        const btn = $('#quote-btn');
-        const el = $('#quote-text');
-        if (!btn || !el) return;
-        const quotes = [
-            '算力会过时，好奇心不会。',
-            '每一个提示词，都是一次小小的创世。',
-            '智能体最动人的瞬间，是它开始追问为什么。',
-            '不要害怕幻觉，人类也会做梦。',
-            '训练数据的尽头，是新问题的开始。',
-            '代码是理性的诗，模型是想象的器。',
-            '真正稀缺的不是答案，而是好问题。',
-            '让机器去计算，让人类去好奇。',
-            '涌现不是魔法，是千万次尝试的回声。',
-            '今天写下的每一行，都是明天的常识。'
-        ];
-        let typingTimer = null;
-        let last = -1;
-
-        btn.addEventListener('click', () => {
-            let i;
-            do { i = Math.floor(Math.random() * quotes.length); } while (i === last && quotes.length > 1);
-            last = i;
-            const text = '「' + quotes[i] + '」';
-            if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
-            if (reduceMotion) { el.textContent = text; return; }
-            el.textContent = '';
-            let n = 0;
-            typingTimer = setInterval(() => {
-                n++;
-                el.textContent = text.slice(0, n);
-                if (n >= text.length) {
-                    clearInterval(typingTimer);
-                    typingTimer = null;
-                }
-            }, 36);
-        });
-    }
-
-    /* ---------- 彩蛋：↑↑↓↓←→←→BA ---------- */
-    function initEgg() {
-        const seq = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
-        let pos = 0;
-        window.addEventListener('keydown', (e) => {
-            const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-            if (k === seq[pos]) {
-                pos++;
-                if (pos === seq.length) {
-                    pos = 0;
-                    const on = document.body.classList.toggle('party');
-                    toast(on ? '🎉 彩蛋解锁：霓虹派对模式！（再输一次可关闭）' : '✨ 派对模式已关闭');
-                }
-            } else {
-                pos = (k === seq[0]) ? 1 : 0;
-            }
-        });
-    }
-
     /* ---------- 启动 ---------- */
     function init() {
         initHeader();
         initReveal();
-        initStats();
-        initFX();
+        initMap();
+        initDrawers();
+        initNotices();
         initArcade();
-        initFilter();
         radio.initUI();
-        initQuote();
-        initEgg();
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

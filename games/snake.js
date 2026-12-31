@@ -1,4 +1,4 @@
-/* AstroLab · 贪吃蛇（AI 进化版）
+/* 足迹地图 · 贪吃蛇（AI 进化版）
    经典贪吃蛇 + BFS 寻路 / 洪水填充 AI */
 'use strict';
 

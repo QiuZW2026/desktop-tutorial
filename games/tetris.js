@@ -1,4 +1,4 @@
-/* AstroLab · 俄罗斯方块（AI 外挂版）
+/* 足迹地图 · 俄罗斯方块（AI 外挂版）
    经典堆叠消行 + Dellacherie 评估函数外挂 */
 'use strict';
 

@@ -4,175 +4,55 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>足迹地图 · 把走过的路点亮成一张地图</title>
-    <meta name="description" content="足迹地图：在中国地图上记录你走过的每一寸土地 —— 定位或地图选点、拍照与录音、标签与时间戳，全部保存在本机浏览器。无聊时，右下角还有游戏角和一台实时合成的收音机。">
-    <meta name="keywords" content="足迹地图, 旅行地图, 打卡, 定位, 足迹, 照片, 录音, 标签, 收音机, 小游戏">
+    <meta name="description" content="足迹地图：打开就是一张全屏实时地图 —— 标准 / 卫星 / 地形图层可切换，定位或地图选点、拍照与录音、标签与时间戳，全部保存在本机浏览器。无聊时，右下角还有游戏角和一台实时合成的收音机。">
+    <meta name="keywords" content="足迹地图, 旅行地图, 打卡, 定位, 足迹, 照片, 录音, 标签, 真实地图, 卫星地图, 地形图, 收音机, 小游戏">
     <meta name="theme-color" content="#FFF8EC">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237C4DFF'/%3E%3Cpath d='M32 11c-9 0-16.3 7.1-16.3 16C15.7 38.5 32 53 32 53s16.3-14.5 16.3-26C48.3 18.1 41 11 32 11z' fill='%23FFB81F' stroke='%23201A3F' stroke-width='3'/%3E%3Ccircle cx='32' cy='27' r='6' fill='%23FFF8EC' stroke='%23201A3F' stroke-width='3'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="map-app">
 
+    <!-- ===== 全屏地图舞台 ===== -->
+    <main id="map-app">
+        <div id="map" role="application" aria-label="足迹地图：可拖动、缩放的全屏地图"></div>
+    </main>
+
+    <!-- ===== 顶部浮层：品牌 / 登录 / 菜单 ===== -->
     <header id="site-header">
-        <div class="container nav">
-            <a href="#top" class="logo" aria-label="足迹地图 首页">
-                <span class="logo-mark" aria-hidden="true">📍</span>
-                <span class="logo-text">足迹<em>地图</em></span>
-            </a>
-            <nav class="nav-links" id="nav-links" aria-label="主导航">
-                <a href="#map">地图</a>
-                <a href="#howto">怎么玩</a>
-                <a href="#roadmap">下一步</a>
-            </nav>
-            <div class="nav-right">
-                <button class="btn btn-ink btn-sm" id="login-btn" type="button">👤 登录 / 注册</button>
-                <button class="menu-btn" id="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false">☰</button>
-            </div>
+        <a href="#" class="logo" id="logo-home" aria-label="足迹地图 首页">
+            <span class="logo-mark" aria-hidden="true">📍</span>
+            <span class="logo-text">足迹<em>地图</em></span>
+        </a>
+        <div class="top-actions">
+            <button class="btn btn-ink btn-sm" id="login-btn" type="button">👤 登录 / 注册</button>
+            <button class="menu-btn" id="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="drawer-info">☰</button>
         </div>
     </header>
 
-    <main id="top">
-        <!-- ===== 主舞台：足迹地图 ===== -->
-        <section id="map" class="hero">
-            <div class="container">
-                <div class="hero-copy reveal">
-                    <span class="badge">🗺️ FOOTPRINT MAP · 足迹地图</span>
-                    <h1>把走过的路<br><span class="hl">点亮成一张地图</span></h1>
-                    <p class="hero-sub">走到哪、拍到哪、录到哪 —— 定位、照片、录音、标签、时间地点，全部钉在中国地图上。无聊的时候，右下角还有游戏和收音机。</p>
-                    <div class="hero-btns">
-                        <button class="btn btn-purple" id="locate-btn" type="button">📍 记录一枚足迹</button>
-                        <a class="btn btn-gold" href="#howto">🧭 看看怎么玩</a>
-                    </div>
-                </div>
+    <!-- ===== 图层切换 ===== -->
+    <div class="layer-switch" id="layer-switch" role="group" aria-label="地图图层">
+        <button class="layer-btn active" type="button" data-layer="standard" aria-pressed="true">🗺️ 标准</button>
+        <button class="layer-btn" type="button" data-layer="satellite" aria-pressed="false">🛰️ 卫星</button>
+        <button class="layer-btn" type="button" data-layer="terrain" aria-pressed="false">⛰️ 地形</button>
+    </div>
 
-                <div class="map-card reveal">
-                    <div class="map-toolbar">
-                        <div class="map-title">
-                            <span class="map-title-ico" aria-hidden="true">🧭</span>
-                            <div>
-                                <b>中国 · 足迹地图</b>
-                                <small>34 个省级行政区 · 点一点试试看</small>
-                            </div>
-                        </div>
-                        <div class="map-stat" id="map-stat">🦶 我的足迹 0 个</div>
-                    </div>
-                    <div class="map-wrap">
-                        <div class="map-stage" id="map-stage"></div>
-                        <div class="map-tooltip" id="map-tooltip" hidden></div>
-                        <div class="map-note">示例记忆 7 个 · ⭐ 是我的足迹</div>
-                    </div>
-                    <div class="map-footer">
-                        <span>💡 点圆点看记忆卡 · 点省份看名字</span>
-                        <span class="map-picked" id="prov-picked">当前选中：—</span>
-                    </div>
-                </div>
-            </div>
-        </section>
+    <!-- ===== 地图浮层：足迹统计 + 记录入口 ===== -->
+    <div class="map-hud">
+        <div class="map-stat" id="map-stat">🦶 我的足迹 0 个</div>
+        <button class="btn btn-purple record-btn" id="locate-btn" type="button">📍 记录一枚足迹</button>
+    </div>
 
-        <!-- ===== 怎么玩 ===== -->
-        <section id="howto" class="section">
-            <div class="container">
-                <div class="section-head reveal">
-                    <span class="kicker kicker-purple">HOW IT WORKS</span>
-                    <h2>四步，把你的足迹钉在地图上</h2>
-                    <p class="section-sub">网页打开就能用，不用下载 App</p>
-                </div>
+    <div class="map-hint" id="map-hint">
+        <span>💡 点「记录一枚足迹」开始；点圆点看示例记忆</span>
+        <button class="hint-close" id="hint-close" type="button" aria-label="关闭提示">✕</button>
+    </div>
 
-                <div class="steps">
-                    <div class="step step-purple reveal" style="--d:.04s">
-                        <span class="step-no">01</span>
-                        <span class="step-ico" aria-hidden="true">🧭</span>
-                        <h3>点一下 · 定个位</h3>
-                        <p>点「记录一枚足迹」，允许浏览器定位；也可以在地图上直接点一下选位置，自动认出省份。</p>
-                    </div>
-                    <div class="step step-gold reveal" style="--d:.09s">
-                        <span class="step-no">02</span>
-                        <span class="step-ico" aria-hidden="true">📷</span>
-                        <h3>拍一张 · 录一段</h3>
-                        <p>用手机相机现拍，或从本地选照片；语音也能现录，或者上传一段已有音频。</p>
-                    </div>
-                    <div class="step step-blue reveal" style="--d:.14s">
-                        <span class="step-no">03</span>
-                        <span class="step-ico" aria-hidden="true">🕒</span>
-                        <h3>贴标签 · 盖时间戳</h3>
-                        <p>时间、经纬度、省份自动记下来，再贴上「美食」「风景」这样的标签，随时能翻。</p>
-                    </div>
-                    <div class="step step-red reveal" style="--d:.19s">
-                        <span class="step-no">04</span>
-                        <span class="step-ico" aria-hidden="true">📍</span>
-                        <h3>点亮你的地图</h3>
-                        <p>每个打卡点变成带 ⭐ 的彩色圆点，去过的省份一个个被点亮。</p>
-                    </div>
-                </div>
-
-                <div class="coming reveal">
-                    <span class="coming-ico" aria-hidden="true">🚧</span>
-                    <div>
-                        <b>正在搭建：账号登录 + 云端存档</b>
-                        <p>现在足迹、照片和录音已经保存在你自己的浏览器里（不上传服务器）。下一版会接入真正的账号密码登录（方案 B · 云端存档）：登录后自动同步到云端，换手机也不会丢。<a href="#roadmap">看路线图 →</a></p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ===== 路线图 ===== -->
-        <section id="roadmap" class="section">
-            <div class="container">
-                <div class="section-head reveal">
-                    <span class="kicker kicker-orange">ROADMAP</span>
-                    <h2>接下来会发生什么</h2>
-                    <p class="section-sub">一步一步来，先把地图搭好，再往里装故事</p>
-                </div>
-                <div class="road-grid">
-                    <div class="road-card road-now reveal" style="--d:.04s">
-                        <span class="road-tag">现在</span>
-                        <h3>🗺️ 地图开张</h3>
-                        <ul>
-                            <li>✅ 彩色中国地图，可点可看</li>
-                            <li>✅ 定位 / 地图选点，自动认省份</li>
-                            <li>✅ 拍照 / 本地照片、录音 / 上传音频</li>
-                            <li>✅ 标签 + 时间戳，存本机浏览器</li>
-                            <li>✅ 右下角：游戏角 + 收音机</li>
-                        </ul>
-                    </div>
-                    <div class="road-card road-next reveal" style="--d:.1s">
-                        <span class="road-tag">下一步</span>
-                        <h3>🔐 账号与云端</h3>
-                        <ul>
-                            <li>👉 账号密码登录（方案 B · 云端存档）</li>
-                            <li>👉 换手机登录也不丢</li>
-                            <li>👉 足迹时间轴 / 年度回顾</li>
-                            <li>👉 生成分享图给朋友看</li>
-                        </ul>
-                    </div>
-                    <div class="road-card road-later reveal" style="--d:.16s">
-                        <span class="road-tag">以后</span>
-                        <h3>✨ 越玩越好玩</h3>
-                        <ul>
-                            <li>🌠 随机抽一张旧回忆盲盒</li>
-                            <li>👨‍👩‍👧 亲友共享地图 / 只读分享</li>
-                            <li>🧭 按标签筛选与旅行路线</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <footer id="about">
-        <div class="container footer-inner">
-            <div class="footer-brand">
-                <div class="footer-logo"><span aria-hidden="true">📍</span> 足迹地图</div>
-                <p>记录你走过的每一寸土地。</p>
-            </div>
-            <nav class="footer-links" aria-label="页脚导航">
-                <a href="#map">地图</a>
-                <a href="#howto">怎么玩</a>
-                <a href="#roadmap">下一步</a>
-                <a href="https://github.com/QiuZW2026/desktop-tutorial" target="_blank" rel="noopener">GitHub</a>
-            </nav>
-            <div class="copyright">&copy; 2026 足迹地图 · Built with curiosity</div>
-        </div>
-    </footer>
+    <!-- ===== 缩放按钮 ===== -->
+    <div class="map-zoom" aria-label="缩放地图">
+        <button class="zoom-btn" id="zoom-in" type="button" aria-label="放大地图" title="放大">＋</button>
+        <button class="zoom-btn" id="zoom-out" type="button" aria-label="缩小地图" title="缩小">－</button>
+    </div>
 
     <!-- ===== 角落口袋：游戏 / 收音机（二级小功能） ===== -->
     <div class="dock" aria-label="小功能入口">
@@ -181,6 +61,63 @@
     </div>
 
     <div class="drawer-mask" id="drawer-mask" hidden></div>
+
+    <!-- 菜单 / 信息抽屉 -->
+    <aside class="drawer drawer-info" id="drawer-info" aria-hidden="true" aria-label="玩法与我的足迹">
+        <div class="drawer-head">
+            <div>
+                <span class="drawer-kicker">ABOUT &amp; MY TRIPS</span>
+                <h3>🧭 玩法 · 我的足迹</h3>
+                <p>看看记录、怎么玩、接下来还有什么</p>
+            </div>
+            <button class="drawer-close" type="button" data-close-drawer aria-label="关闭菜单">✕</button>
+        </div>
+        <div class="drawer-body">
+            <div class="info-block">
+                <h4>🦶 我的足迹</h4>
+                <div class="my-list" id="my-list"></div>
+                <div class="lit-provs" id="lit-provs"></div>
+            </div>
+
+            <div class="info-block">
+                <h4>🧭 怎么玩</h4>
+                <ol class="howto-list">
+                    <li>
+                        <span class="howto-ico hi-1" aria-hidden="true">🧭</span>
+                        <div><b>定个位 · 或在地图上选点</b><small>点「记录一枚足迹」允许浏览器定位；也可以点「在地图上选点」，在全屏地图上缩放、拖动后点一下精确落点。</small></div>
+                    </li>
+                    <li>
+                        <span class="howto-ico hi-2" aria-hidden="true">📷</span>
+                        <div><b>拍一张 · 录一段</b><small>用手机相机现拍，或从本地选照片；语音也能现录，或者上传一段已有音频。</small></div>
+                    </li>
+                    <li>
+                        <span class="howto-ico hi-3" aria-hidden="true">🕒</span>
+                        <div><b>贴标签 · 盖时间戳</b><small>时间、经纬度、省份自动记下来，再贴上「美食」「风景」这样的标签，随时能翻。</small></div>
+                    </li>
+                    <li>
+                        <span class="howto-ico hi-4" aria-hidden="true">📍</span>
+                        <div><b>点亮你的地图</b><small>每个打卡点变成带 ⭐ 的彩色圆点；顶部可随时切换「标准 / 卫星 / 地形」三种图层。</small></div>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="info-block">
+                <h4>🗺️ 关于地图数据</h4>
+                <p class="info-text">地图引擎使用开源 Leaflet。标准与卫星图层来自高德地图，地形图层来自 Esri；当前方案无需注册、无需 API Key，打开即用。地点名先按最近城市自动识别（精确到市），可以在编辑页手动改成更细的名字。</p>
+            </div>
+
+            <div class="info-block">
+                <h4>🚧 正在搭建与下一步</h4>
+                <ul class="road-mini">
+                    <li><span class="road-dot now">现在</span>全屏精准地图、定位/选点、照片、录音、标签，数据保存在本机浏览器</li>
+                    <li><span class="road-dot next">下一步</span>账号密码登录 + 云端同步（换手机也不丢）、足迹时间轴、分享图</li>
+                    <li><span class="road-dot later">以后</span>随机旧回忆盲盒、亲友共享地图、按标签筛选与旅行路线</li>
+                </ul>
+            </div>
+
+            <p class="info-foot">&copy; 2026 足迹地图 · Built with curiosity · <a href="https://github.com/QiuZW2026/desktop-tutorial" target="_blank" rel="noopener">GitHub</a></p>
+        </div>
+    </aside>
 
     <!-- 游戏抽屉 -->
     <aside class="drawer drawer-games" id="drawer-games" aria-hidden="true" aria-label="游戏角">
@@ -297,7 +234,7 @@
                     <span class="ma-ico" aria-hidden="true">🎙️</span>
                     <audio id="memory-audio-el" controls preload="metadata"></audio>
                 </div>
-                <p class="memory-note" id="memory-note">这张卡是示例样式，真实打卡（照片 + 语音 + 时间地点）下一版上线。</p>
+                <p class="memory-note" id="memory-note">这张卡是示例样式：真实打卡可以放照片、语音、标签和时间地点，全部保存在本机浏览器。</p>
                 <div class="memory-actions" id="memory-actions" hidden>
                     <button class="btn btn-sm btn-gold" id="memory-edit" type="button">✏️ 编辑</button>
                     <button class="btn btn-sm btn-danger" id="memory-delete" type="button">🗑 删除</button>
@@ -313,14 +250,14 @@
             <div class="editor-head">
                 <span class="editor-kicker" id="editor-kicker">NEW FOOTPRINT</span>
                 <h3 id="editor-title">记录一枚新足迹</h3>
-                <p>定位 → 贴照片/录音 → 选标签 → 保存</p>
+                <p>定位或选点 → 贴照片/录音 → 选标签 → 保存</p>
             </div>
             <div class="editor-body">
                 <div class="ed-section">
                     <div class="ed-label"><span>📍 地点</span><span class="ed-hint" id="ed-loc-status">还没选位置</span></div>
                     <div class="ed-loc" id="ed-loc-box">
                         <div class="ed-loc-main" id="ed-loc-name">还没选位置</div>
-                        <div class="ed-loc-sub" id="ed-loc-coords">点下面的按钮定位，或在地图上点一下</div>
+                        <div class="ed-loc-sub" id="ed-loc-coords">点下面的按钮定位，或在地图上选点</div>
                     </div>
                     <div class="ed-loc-btns">
                         <button class="btn btn-sm btn-purple" id="ed-geo-btn" type="button">📡 用当前定位</button>
@@ -422,12 +359,13 @@
 
     <!-- 地图选点提示条 -->
     <div class="pick-bar" id="pick-bar" hidden>
-        <span>🎯 点击地图上的省份选择位置</span>
+        <span>🎯 点击地图任意位置选择（可先缩放、拖动）</span>
         <button class="btn btn-sm btn-gold" id="pick-cancel" type="button">取消</button>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+    <script src="vendor/leaflet/leaflet.js"></script>
     <script src="store.js"></script>
     <script src="map-data.js"></script>
     <script src="script.js"></script>

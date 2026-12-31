@@ -1,8 +1,8 @@
 /* =========================================================
    足迹地图 · 交互脚本
-   - 彩色中国地图（省份数据见 map-data.js）/ 示例记忆卡
-   - 定位、地图选点、照片/录音/标签记录（存本机，见 store.js 适配层）
-   - 角落口袋抽屉：游戏角 / 收音机（Web Audio 实时合成 + 实时频谱）
+   - 全屏 Leaflet 地图：高德路网 / 卫星（GCJ-02 自动纠偏）+ Esri 地形（WGS-84）
+   - 足迹记录：定位、地图选点、照片/录音/标签（存本机，见 store.js 适配层）
+   - 信息抽屉：我的足迹 / 玩法 / 路线图；角落口袋：游戏角 / 收音机
    ========================================================= */
 (() => {
     'use strict';
@@ -27,48 +27,12 @@
         document.body.classList.toggle('no-scroll', locked);
     }
 
-    /* ---------- 导航栏 + 移动端菜单 ---------- */
-    function initHeader() {
-        const header = $('#site-header');
-        if (!header) return;
-        const btn = $('#menu-btn');
-        if (btn) {
-            btn.addEventListener('click', () => {
-                const open = header.classList.toggle('open');
-                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-            });
-        }
-        $$('.nav-links a').forEach((a) => a.addEventListener('click', () => {
-            header.classList.remove('open');
-            if (btn) btn.setAttribute('aria-expanded', 'false');
-        }));
-    }
-
-    /* ---------- 滚动显现 ---------- */
-    function initReveal() {
-        const els = $$('.reveal');
-        if (!els.length) return;
-        if (reduceMotion || !('IntersectionObserver' in window)) {
-            els.forEach((el) => el.classList.add('visible'));
-            return;
-        }
-        const io = new IntersectionObserver((entries) => {
-            entries.forEach((en) => {
-                if (en.isIntersecting) {
-                    en.target.classList.add('visible');
-                    io.unobserve(en.target);
-                }
-            });
-        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
-        els.forEach((el) => io.observe(el));
-    }
-
     /* =========================================================
-       地图投影：经纬度 <-> 地图坐标（Albers 等积圆锥，与 map-data.js 对齐）
+       地图投影：经纬度 -> 地图坐标（Albers 等积圆锥，与 map-data.js 对齐）
+       仅用于按省份轮廓判断所属省份（不用于屏幕落点）
        ========================================================= */
     const PROJ = { lon0: 105, lat0: 36, lat1: 25, lat2: 47, scale: 1284.7358136, xmin: -0.4110712, ymin: -0.325674, pad: 14 };
     const D2R = Math.PI / 180;
-    const R2D = 180 / Math.PI;
     const PROJ_N = (Math.sin(PROJ.lat1 * D2R) + Math.sin(PROJ.lat2 * D2R)) / 2;
     const PROJ_C = Math.cos(PROJ.lat1 * D2R) * Math.cos(PROJ.lat1 * D2R) + 2 * PROJ_N * Math.sin(PROJ.lat1 * D2R);
     const PROJ_RHO0 = Math.sqrt(PROJ_C - 2 * PROJ_N * Math.sin(PROJ.lat0 * D2R)) / PROJ_N;
@@ -82,17 +46,7 @@
         ];
     }
 
-    function unproject(x, y) {
-        const ax = (x - PROJ.pad) / PROJ.scale + PROJ.xmin;
-        const ay = (y - PROJ.pad) / PROJ.scale + PROJ.ymin;
-        const th = Math.atan2(ax, ay + PROJ_RHO0);
-        const rho = Math.sqrt(ax * ax + (ay + PROJ_RHO0) * (ay + PROJ_RHO0));
-        const lat = Math.asin((PROJ_C - (rho * PROJ_N) * (rho * PROJ_N)) / (2 * PROJ_N)) * R2D;
-        const lon = PROJ.lon0 + th / PROJ_N * R2D;
-        return [lon, lat];
-    }
-
-    /* ---------- 省份轮廓（用于点击选点 / 逆地理） ---------- */
+    /* ---------- 省份轮廓 ---------- */
     function parseRings(d) {
         const rings = [];
         String(d || '').split('M').forEach((seg) => {
@@ -196,157 +150,274 @@
         return 'fp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     }
 
+    function escHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     const PALETTE = ['#7C4DFF', '#2F6BFF', '#FFB81F', '#FF4B4B', '#FF7A1A', '#25C685', '#22B8E6', '#FF5FA8'];
     const EMOJIS = ['📍', '✨', '🏞️', '🍜', '🏮', '🐼', '🌊', '🌸', '🎒', '🎉', '❄️', '🌅'];
     const PRESET_TAGS = ['美食', '风景', '城市', '自然', '海边', '山野', '夜景', '徒步', '朋友', '家人', '独行', '纪念日', '放松', '咖啡', '博物馆', '日出日落'];
 
     /* =========================================================
-       足迹地图：地图 + 我的足迹 + 编辑/查看弹窗
+       坐标系纠偏：WGS-84（设备定位 / 记录存储）<-> GCJ-02（高德瓦片）
+       ========================================================= */
+    const GCJ_A = 6378245.0;
+    const GCJ_EE = 0.00669342162296594323;
+
+    function outOfChina(lat, lon) {
+        return lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271;
+    }
+
+    function gcjTransformLat(x, y) {
+        let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+        ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+        ret += (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0;
+        ret += (160.0 * Math.sin(y / 12.0 * Math.PI) + 320.0 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+        return ret;
+    }
+
+    function gcjTransformLon(x, y) {
+        let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+        ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+        ret += (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0;
+        ret += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+        return ret;
+    }
+
+    function wgs84ToGcj02(lat, lon) {
+        if (outOfChina(lat, lon)) return [lat, lon];
+        let dLat = gcjTransformLat(lon - 105.0, lat - 35.0);
+        let dLon = gcjTransformLon(lon - 105.0, lat - 35.0);
+        const radLat = lat / 180.0 * Math.PI;
+        let magic = Math.sin(radLat);
+        magic = 1 - GCJ_EE * magic * magic;
+        const sqrtMagic = Math.sqrt(magic);
+        dLat = (dLat * 180.0) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * Math.PI);
+        dLon = (dLon * 180.0) / (GCJ_A / sqrtMagic * Math.cos(radLat) * Math.PI);
+        return [lat + dLat, lon + dLon];
+    }
+
+    function gcj02ToWgs84(lat, lon) {
+        if (outOfChina(lat, lon)) return [lat, lon];
+        let wLat = lat;
+        let wLon = lon;
+        for (let i = 0; i < 6; i++) {
+            const g = wgs84ToGcj02(wLat, wLon);
+            const dLat = g[0] - lat;
+            const dLon = g[1] - lon;
+            wLat -= dLat;
+            wLon -= dLon;
+            if (Math.abs(dLat) < 1e-9 && Math.abs(dLon) < 1e-9) break;
+        }
+        return [wLat, wLon];
+    }
+
+    /* =========================================================
+       足迹地图：全屏地图 + 我的足迹 + 编辑/查看弹窗
        ========================================================= */
     const DEMO_PINS = [
-        { city: '北京', prov: '北京市', emoji: '🏮', title: '胡同里的第一场雪', place: '北京 · 东城区', time: '2026.01.18 14:20', desc: '下雪的午后，胡同口飘着糖炒栗子的味道。房东阿姨说，这是今年最像冬天的一天。', dur: '0:12', g: ['#8B5CF6', '#FF5FA8'] },
-        { city: '哈尔滨', prov: '黑龙江省', emoji: '❄️', title: '冰雪大世界冻红了鼻子', place: '黑龙江 · 哈尔滨', time: '2026.01.05 19:40', desc: '零下 26 度，手里举着马迭尔冰棍，四周全是会发光的冰城堡。', dur: '0:09', g: ['#2F6BFF', '#22B8E6'] },
-        { city: '西安', prov: '陕西省', emoji: '🥟', title: '回民街的肉夹馍', place: '陕西 · 西安', time: '2026.04.12 12:10', desc: '排了二十分钟的队，第一口就觉得值。老板说，馍要现烤的才脆。', dur: '0:07', g: ['#FF4B4B', '#FF7A1A'] },
-        { city: '成都', prov: '四川省', emoji: '🐼', title: '熊猫基地的早晨', place: '四川 · 成都', time: '2026.05.03 09:30', desc: '八点半，两只滚滚刚开始啃竹子，围观群众比熊猫还激动。', dur: '0:15', g: ['#25C685', '#22B8E6'] },
-        { city: '拉萨', prov: '西藏自治区', emoji: '🏔️', title: '布达拉宫下的阳光', place: '西藏 · 拉萨', time: '2026.07.21 16:05', desc: '云很低，阳光很晒，转经的人走得不紧不慢。', dur: '0:11', g: ['#FFB81F', '#FF4B4B'] },
-        { city: '上海', prov: '上海市', emoji: '🌃', title: '外滩的晚风', place: '上海 · 黄浦', time: '2026.03.02 19:45', desc: '轮渡靠岸的时候，对岸的灯刚好全亮起来。风有点大，但值得。', dur: '0:08', g: ['#7C4DFF', '#2F6BFF'] },
-        { city: '广州', prov: '广东省', emoji: '🍵', title: '一盅两件的早茶', place: '广东 · 广州', time: '2026.08.09 08:40', desc: '虾饺、凤爪、流沙包，一壶普洱喝到中午。阿姨说，慢慢饮啦。', dur: '0:10', g: ['#FF7A1A', '#FFB81F'] }
+        { city: '北京', prov: '北京市', lat: 39.904, lon: 116.407, emoji: '🏮', title: '胡同里的第一场雪', place: '北京 · 东城区', time: '2026.01.18 14:20', desc: '下雪的午后，胡同口飘着糖炒栗子的味道。房东阿姨说，这是今年最像冬天的一天。', dur: '0:12', g: ['#8B5CF6', '#FF5FA8'] },
+        { city: '哈尔滨', prov: '黑龙江省', lat: 45.757, lon: 126.642, emoji: '❄️', title: '冰雪大世界冻红了鼻子', place: '黑龙江 · 哈尔滨', time: '2026.01.05 19:40', desc: '零下 26 度，手里举着马迭尔冰棍，四周全是会发光的冰城堡。', dur: '0:09', g: ['#2F6BFF', '#22B8E6'] },
+        { city: '西安', prov: '陕西省', lat: 34.265, lon: 108.940, emoji: '🥟', title: '回民街的肉夹馍', place: '陕西 · 西安', time: '2026.04.12 12:10', desc: '排了二十分钟的队，第一口就觉得值。老板说，馍要现烤的才脆。', dur: '0:07', g: ['#FF4B4B', '#FF7A1A'] },
+        { city: '成都', prov: '四川省', lat: 30.658, lon: 104.066, emoji: '🐼', title: '熊猫基地的早晨', place: '四川 · 成都', time: '2026.05.03 09:30', desc: '八点半，两只滚滚刚开始啃竹子，围观群众比熊猫还激动。', dur: '0:15', g: ['#25C685', '#22B8E6'] },
+        { city: '拉萨', prov: '西藏自治区', lat: 29.660, lon: 91.132, emoji: '🏔️', title: '布达拉宫下的阳光', place: '西藏 · 拉萨', time: '2026.07.21 16:05', desc: '云很低，阳光很晒，转经的人走得不紧不慢。', dur: '0:11', g: ['#FFB81F', '#FF4B4B'] },
+        { city: '上海', prov: '上海市', lat: 31.230, lon: 121.474, emoji: '🌃', title: '外滩的晚风', place: '上海 · 黄浦', time: '2026.03.02 19:45', desc: '轮渡靠岸的时候，对岸的灯刚好全亮起来。风有点大，但值得。', dur: '0:08', g: ['#7C4DFF', '#2F6BFF'] },
+        { city: '广州', prov: '广东省', lat: 23.129, lon: 113.264, emoji: '🍵', title: '一盅两件的早茶', place: '广东 · 广州', time: '2026.08.09 08:40', desc: '虾饺、凤爪、流沙包，一壶普洱喝到中午。阿姨说，慢慢饮啦。', dur: '0:10', g: ['#FF7A1A', '#FFB81F'] }
     ];
+
+    const HOME_BOUNDS = [[18.0, 73.5], [53.8, 135.2]];
 
     function initFootprintApp() {
         const store = window.FootprintStore || null;
-        const stage = $('#map-stage');
         const data = window.CHINA_MAP;
+        const L = window.L || null;
+        const mapEl = $('#map');
         const memoryModal = $('#memory-modal');
         const editorModal = $('#editor-modal');
         const confirmModal = $('#confirm-modal');
         const photoModal = $('#photo-modal');
-        const tooltip = $('#map-tooltip');
-        const picked = $('#prov-picked');
-        const statEl = $('#map-stat');
         const pickBar = $('#pick-bar');
+        const statEl = $('#map-stat');
+        const hintEl = $('#map-hint');
 
-        let svg = null;
-        let pinLayer = null;
-        let provEls = [];
-        let provList = [];
-        let demoPins = [];
-        let userPinEls = [];
+        const provList = data && Array.isArray(data.provinces)
+            ? data.provinces.map((p) => ({ name: p.name, short: p.short, rings: parseRings(p.d) }))
+            : [];
+
+        let map = null;
+        let activeTileLayers = [];
+        let activeLayerKey = 'standard';
+        let activeCrs = 'gcj02';
+        let tileErrorToasted = false;
+        const demoMarkers = [];
+        const userMarkers = [];
         const userRecords = [];
         let pickMode = false;
         let confirmRec = null;
         const memoryState = { kind: null, btn: null, urls: [], rec: null };
         let editorBound = false;
 
-        /* ---------- 地图构建 ---------- */
-        if (stage && data) {
-            const NS = 'http://www.w3.org/2000/svg';
-            const mk = (tag, attrs) => {
-                const el = document.createElementNS(NS, tag);
-                if (attrs) Object.keys(attrs).forEach((k) => el.setAttribute(k, attrs[k]));
-                return el;
-            };
+        /* ---------- 图层（免注册公开瓦片源） ---------- */
+        const GCJ = 'gcj02';
+        const WGS = 'wgs84';
+        const LAYERS = {
+            standard: {
+                crs: GCJ,
+                make: () => L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+                    subdomains: '1234', minZoom: 3, maxZoom: 18,
+                    attribution: '&copy; <a href="https://www.amap.com/" target="_blank" rel="noopener">高德地图</a>'
+                })
+            },
+            satellite: {
+                crs: GCJ,
+                make: () => L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+                    subdomains: '1234', minZoom: 3, maxZoom: 18,
+                    attribution: '&copy; <a href="https://www.amap.com/" target="_blank" rel="noopener">高德地图</a> · 卫星影像'
+                })
+            },
+            terrain: {
+                crs: WGS,
+                make: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+                    minZoom: 3, maxZoom: 18,
+                    attribution: 'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> — Esri, HERE, Garmin, FAO, NOAA, USGS'
+                })
+            }
+        };
 
-            svg = mk('svg', {
-                viewBox: '0 0 ' + data.w + ' ' + data.h,
-                id: 'china-map',
-                role: 'img',
-                'aria-label': '中国地图：点击省份查看，点击彩色圆点打开记忆卡'
+        function toMapPos(lat, lon) {
+            if (activeCrs === GCJ) return wgs84ToGcj02(lat, lon);
+            return [lat, lon];
+        }
+
+        function fromMapPos(lat, lon) {
+            if (activeCrs === GCJ) return gcj02ToWgs84(lat, lon);
+            return [lat, lon];
+        }
+
+        function makePinIcon(kind, emoji, color, idx) {
+            const delay = (0.1 + (idx || 0) * 0.06).toFixed(2);
+            const html = '<span class="pin-pulse"></span>' +
+                '<span class="pin-bubble" style="background:' + color + ';animation-delay:' + delay + 's">' + emoji + '</span>' +
+                (kind === 'user' ? '<span class="pin-star" aria-hidden="true">⭐</span>' : '');
+            return L.divIcon({
+                className: 'fp-pin-icon ' + kind,
+                html,
+                iconSize: [44, 44],
+                iconAnchor: [22, 44]
+            });
+        }
+
+        function applyLayer(key) {
+            if (!map || !LAYERS[key]) return;
+            activeTileLayers.forEach((t) => { try { map.removeLayer(t); } catch (e) { /* ignore */ } });
+            activeTileLayers = [];
+            const def = LAYERS[key];
+            const layer = def.make();
+            layer.on('tileerror', () => {
+                if (tileErrorToasted) return;
+                tileErrorToasted = true;
+                toast('部分地图瓦片没加载出来，检查一下网络，或切换图层试试 🗺️', 3200);
+            });
+            layer.addTo(map);
+            activeTileLayers.push(layer);
+            activeLayerKey = key;
+            activeCrs = def.crs;
+            updateMarkersCrs();
+            $$('.layer-btn').forEach((b) => {
+                const on = b.dataset.layer === key;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        }
+
+        function updateMarkersCrs() {
+            demoMarkers.forEach((o) => {
+                if (typeof o.pin.lat === 'number') o.marker.setLatLng(toMapPos(o.pin.lat, o.pin.lon));
+            });
+            userMarkers.forEach((o) => {
+                const r = o.rec;
+                if (r && typeof r.lat === 'number' && typeof r.lon === 'number') {
+                    o.marker.setLatLng(toMapPos(r.lat, r.lon));
+                }
+            });
+        }
+
+        function fitHome(animate) {
+            if (!map) return;
+            map.fitBounds(HOME_BOUNDS, {
+                paddingTopLeft: [20, 76],
+                paddingBottomRight: [20, 78],
+                animate: !!animate && !reduceMotion
+            });
+        }
+
+        /* ---------- 地图初始化 ---------- */
+        if (mapEl && L) {
+            map = L.map(mapEl, {
+                center: [35.5, 104.5],
+                zoom: 4,
+                minZoom: 3,
+                maxZoom: 18,
+                zoomControl: false,
+                attributionControl: false,
+                zoomSnap: 0.25,
+                wheelPxPerZoomLevel: 110,
+                worldCopyJump: false
+            });
+            L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
+
+            applyLayer('standard');
+            fitHome(false);
+
+            map.on('click', (e) => {
+                if (!pickMode) return;
+                const w = fromMapPos(e.latlng.lat, e.latlng.lng);
+                finishPick(w[0], w[1]);
             });
 
-            const gProv = mk('g');
-            provList = data.provinces.map((p) => {
-                const g = mk('g', { 'class': 'prov' });
-                g.dataset.id = p.id;
-                g.dataset.name = p.name;
-                g.dataset.short = p.short;
-                const path = mk('path', { d: p.d, fill: p.color, 'fill-rule': 'evenodd' });
-                g.appendChild(path);
-                gProv.appendChild(g);
-                return { name: p.name, short: p.short, rings: parseRings(p.d) };
+            /* 缩放按钮 */
+            const zoomInBtn = $('#zoom-in');
+            const zoomOutBtn = $('#zoom-out');
+            if (zoomInBtn) zoomInBtn.addEventListener('click', () => { if (map) map.zoomIn(); });
+            if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => { if (map) map.zoomOut(); });
+
+            /* 图层切换 */
+            $$('.layer-btn').forEach((b) => {
+                b.addEventListener('click', () => {
+                    const k = b.dataset.layer;
+                    if (!k || k === activeLayerKey) return;
+                    applyLayer(k);
+                });
             });
-            svg.appendChild(gProv);
 
-            /* 南海诸岛插图 */
-            const inset = data.inset;
-            const ig = mk('g', { 'class': 'inset-box', transform: 'translate(' + (data.w - inset.w - 10) + ',' + (data.h - inset.h - 10) + ')' });
-            ig.appendChild(mk('rect', { 'class': 'inset-bg', x: 0, y: 0, width: inset.w, height: inset.h, rx: 8 }));
-            inset.frame.forEach((d) => ig.appendChild(mk('path', { 'class': 'inset-jd', d: d })));
-            inset.dots.forEach((pt) => ig.appendChild(mk('circle', { 'class': 'inset-dot', cx: pt[0], cy: pt[1], r: 1.3 })));
-            const label = mk('text', { 'class': 'inset-label', x: inset.w / 2, y: inset.h - 6, 'text-anchor': 'middle' });
-            label.textContent = '南海诸岛';
-            ig.appendChild(label);
-            svg.appendChild(ig);
-
-            stage.appendChild(svg);
-
-            /* 记忆点图层 */
-            pinLayer = document.createElement('div');
-            pinLayer.className = 'pin-layer';
-            pinLayer.style.position = 'absolute';
-            pinLayer.style.inset = '0';
-            stage.appendChild(pinLayer);
+            /* 首页按钮：回到中国全图 */
+            const homeLink = $('#logo-home');
+            if (homeLink) {
+                homeLink.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    fitHome(true);
+                });
+            }
 
             /* 示例记忆点 */
             DEMO_PINS.forEach((pin, i) => {
-                const xy = data.cities[pin.city];
-                if (!xy) return;
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'map-pin demo';
-                btn.style.left = (xy[0] / data.w * 100) + '%';
-                btn.style.top = (xy[1] / data.h * 100) + '%';
-                btn.style.animationDelay = (0.15 + i * 0.08) + 's';
-                btn.setAttribute('aria-label', '示例记忆：' + pin.title);
-                btn.innerHTML = '<span class="pin-pulse"></span><span class="pin-bubble" style="background:' + pin.g[0] + '">' + pin.emoji + '</span>';
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
+                if (typeof pin.lat !== 'number' || typeof pin.lon !== 'number') return;
+                const marker = L.marker(toMapPos(pin.lat, pin.lon), {
+                    icon: makePinIcon('demo', pin.emoji, pin.g[0], i),
+                    zIndexOffset: 100
+                }).addTo(map);
+                marker.on('click', (e) => {
                     if (pickMode) return;
-                    selectProvince(pin.prov);
-                    openMemoryCard('demo', pin, btn);
+                    if (L.DomEvent) L.DomEvent.stopPropagation(e);
+                    openMemoryCard('demo', pin, marker.getElement());
                 });
-                pinLayer.appendChild(btn);
-                demoPins.push({ el: btn, pin });
+                demoMarkers.push({ marker, pin });
             });
-
-            provEls = $$('.prov', svg);
-
-            const wrap = tooltip ? tooltip.parentElement : null;
-
-            provEls.forEach((g) => {
-                g.addEventListener('mousemove', (e) => {
-                    if (!tooltip || !wrap || pickMode) return;
-                    const c = countsFor(g.dataset.name);
-                    const bits = [];
-                    if (c.mine) bits.push('我的 ' + c.mine + ' 个');
-                    if (c.demo) bits.push('示例 ' + c.demo + ' 个');
-                    tooltip.innerHTML = g.dataset.short + '<small>' + (bits.length ? bits.join(' · ') : '还没点亮') + '</small>';
-                    tooltip.hidden = false;
-                    const r = wrap.getBoundingClientRect();
-                    tooltip.style.left = (e.clientX - r.left) + 'px';
-                    tooltip.style.top = (e.clientY - r.top) + 'px';
-                });
-                g.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
-            });
-
-            svg.addEventListener('click', (e) => {
-                if (pickMode) {
-                    const pt = svgPointFromEvent(e);
-                    if (!pt) return;
-                    const prov = provinceAt(pt[0], pt[1]);
-                    if (!prov) { toast('点到海里啦，点陆地上的省份试试 🌊', 2400); return; }
-                    const ll = unproject(pt[0], pt[1]);
-                    finishPick(ll[1], ll[0]);
-                    return;
-                }
-                const g = e.target && e.target.closest ? e.target.closest('.prov') : null;
-                if (g) selectProvince(g.dataset.name);
-            });
-
-            svg.addEventListener('mouseleave', () => { if (tooltip) tooltip.hidden = true; });
+        } else if (mapEl) {
+            mapEl.innerHTML = '<div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-weight:800;">地图引擎没有加载成功，刷新页面再试试 🗺️</div>';
         }
 
-        /* ---------- 位置识别 / 选中状态 ---------- */
+        /* ---------- 位置识别 ---------- */
         function describeLocation(lat, lon) {
             const xy = project(lon, lat);
             let prov = null;
@@ -359,85 +430,117 @@
                 if (near.name === prov.short) place = prov.short;
                 else if (near.km <= 80) place = prov.short + ' · ' + near.name + (near.km > 12 ? '附近' : '');
                 else place = prov.name;
-                return { prov: prov.name, provShort: prov.short, place, x: xy[0], y: xy[1] };
+                return { prov: prov.name, provShort: prov.short, place };
             }
-            return { prov: '', provShort: '', place: fmtLatLon(lat, lon), x: xy[0], y: xy[1] };
+            return { prov: '', provShort: '', place: fmtLatLon(lat, lon) };
         }
 
-        function countsFor(name) {
-            let demo = 0;
-            let mine = 0;
-            demoPins.forEach((o) => { if (o.pin.prov === name) demo++; });
-            userRecords.forEach((r) => { if (r.prov === name) mine++; });
-            return { demo, mine };
+        function focusRecord(rec) {
+            if (!map || !rec || typeof rec.lat !== 'number' || typeof rec.lon !== 'number') return;
+            const pos = toMapPos(rec.lat, rec.lon);
+            const z = Math.max(map.getZoom(), 12);
+            if (reduceMotion) map.setView(pos, z);
+            else map.flyTo(pos, z, { duration: 0.8 });
         }
 
-        function selectProvince(name) {
-            provEls.forEach((g) => g.classList.toggle('active', g.dataset.name === name));
-            const g = provEls.find((el) => el.dataset.name === name);
-            const short = g ? g.dataset.short : name;
-            const c = countsFor(name);
-            const bits = [];
-            if (c.mine) bits.push('我的足迹 ' + c.mine + ' 个');
-            if (c.demo) bits.push('示例记忆 ' + c.demo + ' 个');
-            if (picked) picked.textContent = '当前选中：' + short + (bits.length ? ' · ' + bits.join(' · ') : ' · 还没点亮 🌱');
+        /* ---------- 统计 / 提示 / 抽屉列表 ---------- */
+        function updateHint() {
+            if (!hintEl) return;
+            let seen = false;
+            try { seen = localStorage.getItem('av_fp_hint_seen') === '1'; } catch (e) { seen = false; }
+            hintEl.hidden = seen || userRecords.length > 0;
+        }
+
+        function renderMyList(provNames) {
+            const list = $('#my-list');
+            const provBox = $('#lit-provs');
+            if (list) {
+                list.innerHTML = '';
+                if (!userRecords.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'my-empty';
+                    empty.textContent = '还没有记录，点「记录一枚足迹」开始吧 🌱';
+                    list.appendChild(empty);
+                } else {
+                    userRecords.forEach((rec) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'my-row';
+                        b.setAttribute('aria-label', '查看足迹：' + (rec.title || '未命名足迹'));
+                        const em = document.createElement('span');
+                        em.className = 'my-emoji';
+                        em.style.background = PALETTE[hashStr(rec.id) % PALETTE.length];
+                        em.textContent = String(rec.emoji || '📍').slice(0, 8);
+                        const info = document.createElement('span');
+                        info.className = 'my-info';
+                        const bt = document.createElement('b');
+                        bt.textContent = rec.title || '未命名足迹';
+                        const sm = document.createElement('small');
+                        sm.textContent = '📍 ' + (rec.place || '未知地点') + ' · ' + (rec.timeText || formatTimeText(rec.timeVal));
+                        info.appendChild(bt);
+                        info.appendChild(sm);
+                        const go = document.createElement('span');
+                        go.className = 'my-go';
+                        go.setAttribute('aria-hidden', 'true');
+                        go.textContent = '查看 ›';
+                        b.appendChild(em);
+                        b.appendChild(info);
+                        b.appendChild(go);
+                        b.addEventListener('click', () => {
+                            const infoDrawer = $('#drawer-info');
+                            if (infoDrawer && infoDrawer.classList.contains('open')) {
+                                const c = $('[data-close-drawer]', infoDrawer);
+                                if (c) c.click();
+                            }
+                            focusRecord(rec);
+                            const hit = userMarkers.find((o) => o.rec.id === rec.id);
+                            openMemoryCard('mine', rec, hit ? hit.marker.getElement() : null);
+                        });
+                        list.appendChild(b);
+                    });
+                }
+            }
+            if (provBox) {
+                provBox.innerHTML = '';
+                (provNames || []).forEach((name) => {
+                    const s = document.createElement('span');
+                    s.className = 'chip-prov';
+                    s.textContent = '✨ ' + name;
+                    provBox.appendChild(s);
+                });
+            }
         }
 
         function updateMapUI() {
             const lit = {};
-            userRecords.forEach((r) => { if (r.prov) lit[r.prov] = (lit[r.prov] || 0) + 1; });
-            provEls.forEach((g) => g.classList.toggle('lit', !!lit[g.dataset.name]));
-            const litCount = Object.keys(lit).length;
-            if (statEl) statEl.textContent = '🦶 我的足迹 ' + userRecords.length + ' 个' + (litCount ? ' · 点亮 ' + litCount + ' 省' : '');
-            const active = provEls.find((g) => g.classList.contains('active'));
-            if (active) selectProvince(active.dataset.name);
-        }
-
-        function svgPointFromEvent(e) {
-            if (!svg || !data) return null;
-            const r = svg.getBoundingClientRect();
-            if (!r.width || !r.height) return null;
-            return [
-                (e.clientX - r.left) / r.width * data.w,
-                (e.clientY - r.top) / r.height * data.h
-            ];
-        }
-
-        function provinceAt(x, y) {
-            for (let i = 0; i < provList.length; i++) {
-                if (pointInRings(x, y, provList[i].rings)) return provList[i];
-            }
-            return null;
+            userRecords.forEach((r) => { if (r && r.prov) lit[r.prov] = (lit[r.prov] || 0) + 1; });
+            const provNames = Object.keys(lit);
+            if (statEl) statEl.textContent = '🦶 我的足迹 ' + userRecords.length + ' 个' + (provNames.length ? ' · 点亮 ' + provNames.length + ' 省' : '');
+            renderMyList(provNames);
+            updateHint();
         }
 
         /* ---------- 我的足迹：渲染 / 刷新 ---------- */
         function renderUserPins() {
-            userPinEls.forEach((o) => o.el.remove());
-            userPinEls = [];
-            if (pinLayer && data) {
+            if (map) {
+                userMarkers.forEach((o) => { try { map.removeLayer(o.marker); } catch (e) { /* ignore */ } });
+            }
+            userMarkers.length = 0;
+            if (map && L) {
                 userRecords.forEach((rec, i) => {
                     if (typeof rec.lat !== 'number' || typeof rec.lon !== 'number') return;
-                    const xy = project(rec.lon, rec.lat);
-                    if (xy[0] < 0 || xy[0] > data.w || xy[1] < 0 || xy[1] > data.h) return;
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'map-pin user';
-                    btn.style.left = (xy[0] / data.w * 100) + '%';
-                    btn.style.top = (xy[1] / data.h * 100) + '%';
-                    btn.style.animationDelay = (0.05 + i * 0.05) + 's';
-                    btn.setAttribute('aria-label', '我的足迹：' + (rec.title || '未命名足迹'));
-                    btn.innerHTML = '<span class="pin-pulse"></span><span class="pin-bubble"></span><span class="pin-star" aria-hidden="true">⭐</span>';
-                    const bubble = btn.querySelector('.pin-bubble');
-                    bubble.style.background = PALETTE[hashStr(rec.id) % PALETTE.length];
-                    bubble.textContent = String(rec.emoji || '📍').slice(0, 8);
-                    btn.addEventListener('click', (e) => {
-                        e.stopPropagation();
+                    const color = PALETTE[hashStr(rec.id) % PALETTE.length];
+                    const emoji = escHtml(String(rec.emoji || '📍').slice(0, 8));
+                    const marker = L.marker(toMapPos(rec.lat, rec.lon), {
+                        icon: makePinIcon('user', emoji, color, i),
+                        zIndexOffset: 300
+                    }).addTo(map);
+                    marker.on('click', (e) => {
                         if (pickMode) return;
-                        selectProvince(rec.prov);
-                        openMemoryCard('mine', rec, btn);
+                        if (L.DomEvent) L.DomEvent.stopPropagation(e);
+                        openMemoryCard('mine', rec, marker.getElement());
                     });
-                    pinLayer.appendChild(btn);
-                    userPinEls.push({ el: btn, rec });
+                    userMarkers.push({ marker, rec });
                 });
             }
             updateMapUI();
@@ -493,14 +596,13 @@
             }
             clearMemoryUrls();
             clearPinActive();
-            if (btn) {
+            if (btn && btn.classList) {
                 btn.classList.add('active');
                 memoryState.btn = btn;
             }
             const isMine = kind === 'mine';
             memoryState.kind = kind;
             memoryState.rec = isMine ? item : null;
-            if (item.prov) selectProvince(item.prov);
 
             if (memEmoji) memEmoji.textContent = item.emoji || '📍';
             if (memBadge) memBadge.textContent = isMine ? '我的足迹' : '示例记忆';
@@ -1033,7 +1135,7 @@
             if (!edLocBox) return;
             if (!d || typeof d.lat !== 'number' || typeof d.lon !== 'number') {
                 if (edLocName) edLocName.textContent = '还没选位置';
-                if (edLocCoords) edLocCoords.textContent = '点下面的按钮定位，或在地图上点一下';
+                if (edLocCoords) edLocCoords.textContent = '点下面的按钮定位，或在地图上选点';
                 if (edLocStatus) edLocStatus.textContent = '还没选位置';
                 edLocBox.classList.remove('ok');
                 return;
@@ -1206,9 +1308,10 @@
                 await store.add(rec);
                 closeEditor();
                 await reloadRecords();
+                focusRecord(rec);
                 toast(wasEdit ? '已更新 ✨' : '已保存 ✨', 2200);
-                const pin = userPinEls.find((o) => o.rec.id === rec.id);
-                openMemoryCard('mine', rec, pin ? pin.el : null);
+                const pin = userMarkers.find((o) => o.rec.id === rec.id);
+                openMemoryCard('mine', rec, pin ? pin.marker.getElement() : null);
             } catch (err) {
                 toast('保存失败了，再试一次吧 😢', 3000);
             } finally {
@@ -1225,13 +1328,14 @@
             pickMode = true;
             document.body.classList.add('picking');
             if (pickBar) pickBar.hidden = false;
-            if (tooltip) tooltip.hidden = true;
             syncScrollLock();
-            const card = $('.map-card');
-            if (card) {
-                try { card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); } catch (e) { card.scrollIntoView(); }
+            const d = ed.draft;
+            if (map && d && typeof d.lat === 'number' && typeof d.lon === 'number') {
+                const pos = toMapPos(d.lat, d.lon);
+                const z = Math.max(map.getZoom(), 11);
+                if (reduceMotion) map.setView(pos, z);
+                else map.flyTo(pos, z, { duration: 0.7 });
             }
-            toast('在地图上点一下你想记录的位置 🎯', 2600);
         }
 
         function endPick() {
@@ -1262,6 +1366,14 @@
         /* ---------- 事件绑定 ---------- */
         const locateBtn = $('#locate-btn');
         if (locateBtn) locateBtn.addEventListener('click', () => openEditor(null));
+
+        const hintClose = $('#hint-close');
+        if (hintClose && hintEl) {
+            hintClose.addEventListener('click', () => {
+                hintEl.hidden = true;
+                try { localStorage.setItem('av_fp_hint_seen', '1'); } catch (e) { /* ignore */ }
+            });
+        }
 
         if (memoryModal) {
             const mc = $('#memory-close');
@@ -1365,12 +1477,12 @@
     }
 
     /* =========================================================
-       角落口袋：游戏角 / 收音机 抽屉
+       角落口袋 / 菜单：我的足迹、游戏角、收音机 抽屉
        ========================================================= */
     function initDrawers() {
         const mask = $('#drawer-mask');
-        const drawers = { games: $('#drawer-games'), radio: $('#drawer-radio') };
-        const btns = { games: $('#dock-games'), radio: $('#dock-radio') };
+        const drawers = { info: $('#drawer-info'), games: $('#drawer-games'), radio: $('#drawer-radio') };
+        const btns = { info: $('#menu-btn'), games: $('#dock-games'), radio: $('#dock-radio') };
 
         function closeAll() {
             Object.keys(drawers).forEach((k) => {
@@ -2145,12 +2257,11 @@
 
         return { initUI };
     })();
+
     /* ---------- 启动 ---------- */
     const app = { footprint: null };
 
     function init() {
-        initHeader();
-        initReveal();
         app.footprint = initFootprintApp();
         initDrawers();
         initNotices();

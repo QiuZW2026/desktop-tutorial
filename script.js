@@ -1,7 +1,7 @@
 /* =========================================================
    AstroLab 星域 2.0 交互脚本
    - 顶部导航 / 滚动显现 / 数字滚动 / 星空粒子背景
-   - 游戏大厅最高分 / 作品分类筛选 / 星域电台（Web Audio 实时合成）
+   - 游戏大厅最高分 / 作品分类筛选 / 星域电台 2.0（Web Audio 实时合成 + 实时频谱）
    - 灵感签 / 彩蛋
    ========================================================= */
 (() => {
@@ -257,7 +257,7 @@
         const tracks = {
             space: {
                 name: '宇宙低鸣',
-                desc: '55Hz 的深沉长音，像漂浮在无重力的星云里',
+                desc: '55Hz 的深沉长音 + 中频和声垫，像漂浮在无重力的星云里',
                 build: buildSpace
             },
             rain: {
@@ -269,11 +269,17 @@
                 name: '霓虹脉冲',
                 desc: '合成器琶音在 Am–F–C–G 间循环，复古未来夜行曲',
                 build: buildNeon
+            },
+            ocean: {
+                name: '深海潮汐',
+                desc: '缓慢起伏的海浪白噪 + 远处的鲸歌滑音，最适合放空',
+                build: buildOcean
             }
         };
 
         let ctx = null;
         let master = null;
+        let analyser = null;
         let currentKey = 'space';
         let playing = false;
         let active = null;
@@ -289,17 +295,38 @@
             ctx = new AC();
             master = ctx.createGain();
             master.gain.value = volGain();
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 64;
+            analyser.smoothingTimeConstant = 0.78;
+            analyser.minDecibels = -85;
+            analyser.maxDecibels = -15;
+            master.connect(analyser);
             if (ctx.createDynamicsCompressor) {
                 const comp = ctx.createDynamicsCompressor();
-                comp.threshold.value = -18;
-                comp.knee.value = 22;
+                comp.threshold.value = -20;
+                comp.knee.value = 24;
                 comp.ratio.value = 4;
-                comp.attack.value = 0.01;
-                comp.release.value = 0.3;
-                master.connect(comp);
-                comp.connect(ctx.destination);
+                comp.attack.value = 0.008;
+                comp.release.value = 0.28;
+                const makeup = ctx.createGain();
+                makeup.gain.value = 1.8;
+                analyser.connect(comp);
+                comp.connect(makeup);
+                if (ctx.createWaveShaper) {
+                    /* tanh 软限幅：音量拉满时也只会圆滑地压缩波峰，不会破音 */
+                    const shaper = ctx.createWaveShaper();
+                    const curve = new Float32Array(1024);
+                    for (let i = 0; i < 1024; i++) {
+                        curve[i] = Math.tanh(((i / 1023) * 2) - 1);
+                    }
+                    shaper.curve = curve;
+                    makeup.connect(shaper);
+                    shaper.connect(ctx.destination);
+                } else {
+                    makeup.connect(ctx.destination);
+                }
             } else {
-                master.connect(ctx.destination);
+                analyser.connect(ctx.destination);
             }
         }
 
@@ -357,10 +384,10 @@
 
             const drone = ctx.createBiquadFilter();
             drone.type = 'lowpass';
-            drone.frequency.value = 480;
+            drone.frequency.value = 760;
             drone.Q.value = 0.8;
             const droneGain = ctx.createGain();
-            droneGain.gain.value = 0.34;
+            droneGain.gain.value = 0.42;
             drone.connect(droneGain);
             droneGain.connect(out);
 
@@ -383,21 +410,52 @@
             const lfo = ctx.createOscillator();
             lfo.frequency.value = 0.05;
             const lfoGain = ctx.createGain();
-            lfoGain.gain.value = 210;
+            lfoGain.gain.value = 260;
             lfo.connect(lfoGain);
             lfoGain.connect(drone.frequency);
             lfo.start();
             t.addSource(lfo);
 
+            /* 中频和声垫：让手机 / 笔记本的小喇叭也能听到温度 */
+            const pad = ctx.createBiquadFilter();
+            pad.type = 'lowpass';
+            pad.frequency.value = 1300;
+            pad.Q.value = 0.5;
+            const padGain = ctx.createGain();
+            padGain.gain.value = 0.55;
+            pad.connect(padGain);
+            padGain.connect(out);
+            [220, 261.63, 329.63, 440].forEach((f) => {
+                for (let k = 0; k < 2; k++) {
+                    const o = ctx.createOscillator();
+                    o.type = 'triangle';
+                    o.frequency.value = f * (k ? 1.003 : 0.997);
+                    const g = ctx.createGain();
+                    g.gain.value = 0.07;
+                    o.connect(g);
+                    g.connect(pad);
+                    o.start();
+                    t.addSource(o);
+                }
+            });
+            const padLfo = ctx.createOscillator();
+            padLfo.frequency.value = 0.04;
+            const padLfoGain = ctx.createGain();
+            padLfoGain.gain.value = 320;
+            padLfo.connect(padLfoGain);
+            padLfoGain.connect(pad.frequency);
+            padLfo.start();
+            t.addSource(padLfo);
+
             const shimmer = ctx.createOscillator();
             shimmer.type = 'sine';
             shimmer.frequency.value = 659.25;
             const shimmerGain = ctx.createGain();
-            shimmerGain.gain.value = 0.02;
+            shimmerGain.gain.value = 0.045;
             const trem = ctx.createOscillator();
             trem.frequency.value = 0.12;
             const tremGain = ctx.createGain();
-            tremGain.gain.value = 0.015;
+            tremGain.gain.value = 0.03;
             trem.connect(tremGain);
             tremGain.connect(shimmerGain.gain);
             shimmer.connect(shimmerGain);
@@ -410,10 +468,10 @@
             const air = noiseSource(4);
             const bp = ctx.createBiquadFilter();
             bp.type = 'bandpass';
-            bp.frequency.value = 850;
+            bp.frequency.value = 1100;
             bp.Q.value = 0.7;
             const airGain = ctx.createGain();
-            airGain.gain.value = 0.07;
+            airGain.gain.value = 0.11;
             air.connect(bp);
             bp.connect(airGain);
             airGain.connect(out);
@@ -436,11 +494,11 @@
             lp.type = 'lowpass';
             lp.frequency.value = 5200;
             const rainGain = ctx.createGain();
-            rainGain.gain.value = 0.14;
+            rainGain.gain.value = 0.19;
             const swell = ctx.createOscillator();
             swell.frequency.value = 0.07;
             const swellGain = ctx.createGain();
-            swellGain.gain.value = 0.045;
+            swellGain.gain.value = 0.06;
             swell.connect(swellGain);
             swellGain.connect(rainGain.gain);
             rain.connect(hp);
@@ -475,7 +533,7 @@
                 o.frequency.value = f;
                 const g = ctx.createGain();
                 g.gain.setValueAtTime(0.0001, time);
-                g.gain.exponentialRampToValueAtTime(0.16, time + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.2, time + 0.02);
                 g.gain.exponentialRampToValueAtTime(0.0001, time + 1.5);
                 o.connect(g);
                 let dest = g;
@@ -499,7 +557,7 @@
                 let guard = 0;
                 while (nextAt < horizon && guard++ < 8) {
                     chime(Math.max(nextAt, now + 0.05));
-                    nextAt += 0.45 + Math.random() * 1.5;
+                    nextAt += 0.4 + Math.random() * 1.2;
                 }
             }, 250);
 
@@ -522,7 +580,7 @@
             const arpSeq = [0, 1, 2, 3, 2, 1, 2, 3, 0, 2, 1, 3, 2, 0, 3, 1];
 
             const bus = ctx.createGain();
-            bus.gain.value = 0.9;
+            bus.gain.value = 1.0;
             bus.connect(out);
             const delay = ctx.createDelay(1.0);
             delay.delayTime.value = stepDur * 2;
@@ -546,7 +604,7 @@
                 f.frequency.exponentialRampToValueAtTime(380, time + 0.16);
                 const g = ctx.createGain();
                 g.gain.setValueAtTime(0.0001, time);
-                g.gain.exponentialRampToValueAtTime(0.16 * vel, time + 0.012);
+                g.gain.exponentialRampToValueAtTime(0.24 * vel, time + 0.012);
                 g.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
                 o.connect(f);
                 f.connect(g);
@@ -562,12 +620,44 @@
                 o.frequency.value = freq;
                 const g = ctx.createGain();
                 g.gain.setValueAtTime(0.0001, time);
-                g.gain.exponentialRampToValueAtTime(0.3, time + 0.03);
+                g.gain.exponentialRampToValueAtTime(0.42, time + 0.03);
                 g.gain.exponentialRampToValueAtTime(0.0001, time + 0.55);
                 o.connect(g);
                 g.connect(bus);
                 o.start(time);
                 o.stop(time + 0.6);
+            }
+
+            function kick(time, vel) {
+                const o = ctx.createOscillator();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(150, time);
+                o.frequency.exponentialRampToValueAtTime(45, time + 0.12);
+                const g = ctx.createGain();
+                g.gain.setValueAtTime(0.0001, time);
+                g.gain.exponentialRampToValueAtTime(0.42 * vel, time + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.0001, time + 0.25);
+                o.connect(g);
+                g.connect(bus);
+                o.start(time);
+                o.stop(time + 0.3);
+            }
+
+            function padChord(time, notes, dur) {
+                notes.forEach((f) => {
+                    const o = ctx.createOscillator();
+                    o.type = 'triangle';
+                    o.frequency.value = f / 2;
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(0.0001, time);
+                    g.gain.exponentialRampToValueAtTime(0.075, time + 0.3);
+                    g.gain.setValueAtTime(0.075, time + dur - 0.35);
+                    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+                    o.connect(g);
+                    g.connect(bus);
+                    o.start(time);
+                    o.stop(time + dur + 0.05);
+                });
             }
 
             const hatBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.08), ctx.sampleRate);
@@ -583,7 +673,7 @@
                 hp.frequency.value = 6500;
                 const g = ctx.createGain();
                 g.gain.setValueAtTime(0.0001, time);
-                g.gain.exponentialRampToValueAtTime(0.05 * vel, time + 0.005);
+                g.gain.exponentialRampToValueAtTime(0.075 * vel, time + 0.005);
                 g.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
                 s.connect(hp);
                 hp.connect(g);
@@ -601,16 +691,99 @@
                 while (nextTime < horizon && guard++ < 16) {
                     const chord = prog[Math.floor(step / stepsPerChord) % prog.length];
                     const s = step % stepsPerChord;
+                    if (s === 0) padChord(nextTime, chord.notes, stepDur * stepsPerChord);
                     const idx = arpSeq[s % arpSeq.length];
                     let vel = 0.75 + Math.random() * 0.25;
                     if (s % 8 === 0) vel = 1;
                     if (s % 8 === 4) vel *= 0.72;
                     pluck(nextTime, chord.notes[idx], vel);
                     if (s % 8 === 0) bass(nextTime, chord.bass);
+                    if (s % 4 === 0) kick(nextTime, s % 8 === 0 ? 1 : 0.78);
                     if (s % 4 === 2) hat(nextTime, 0.9);
                     if (s % 16 === 11) hat(nextTime, 0.5);
                     nextTime += stepDur;
                     step++;
+                }
+            }, 250);
+
+            return t;
+        }
+
+        /* 曲目 4：深海潮汐 */
+        function buildOcean() {
+            const out = makeOut();
+            const t = createHandle(out);
+
+            const src = noiseSource(5);
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 90;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 1250;
+            lp.Q.value = 0.4;
+            const waveGain = ctx.createGain();
+            waveGain.gain.value = 0.36;
+
+            /* 两层不同周期的 LFO 叠加，模拟一波一波的海浪起伏 */
+            const swell1 = ctx.createOscillator();
+            swell1.frequency.value = 0.09;
+            const swell1Gain = ctx.createGain();
+            swell1Gain.gain.value = 0.18;
+            swell1.connect(swell1Gain);
+            swell1Gain.connect(waveGain.gain);
+
+            const swell2 = ctx.createOscillator();
+            swell2.frequency.value = 0.143;
+            const swell2Gain = ctx.createGain();
+            swell2Gain.gain.value = 0.1;
+            swell2.connect(swell2Gain);
+            swell2Gain.connect(waveGain.gain);
+
+            const sweep = ctx.createOscillator();
+            sweep.frequency.value = 0.09;
+            const sweepGain = ctx.createGain();
+            sweepGain.gain.value = 520;
+            sweep.connect(sweepGain);
+            sweepGain.connect(lp.frequency);
+
+            src.connect(hp);
+            hp.connect(lp);
+            lp.connect(waveGain);
+            waveGain.connect(out);
+            src.start();
+            swell1.start();
+            swell2.start();
+            sweep.start();
+            t.addSource(src);
+            t.addSource(swell1);
+            t.addSource(swell2);
+            t.addSource(sweep);
+
+            /* 远处的鲸歌滑音，隔几秒随机出现一次 */
+            const notes = [196.0, 220.0, 261.63, 293.66, 329.63];
+            let nextAt = ctx.currentTime + 2.5;
+            t.every(() => {
+                const now = ctx.currentTime;
+                if (nextAt < now) nextAt = now + 0.2;
+                const horizon = now + 1.5;
+                let guard = 0;
+                while (nextAt < horizon && guard++ < 4) {
+                    const f = notes[Math.floor(Math.random() * notes.length)];
+                    const time = Math.max(nextAt, now + 0.05);
+                    const o = ctx.createOscillator();
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(f, time);
+                    o.frequency.exponentialRampToValueAtTime(f * 1.5, time + 0.9);
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(0.0001, time);
+                    g.gain.exponentialRampToValueAtTime(0.11, time + 0.35);
+                    g.gain.exponentialRampToValueAtTime(0.0001, time + 1.6);
+                    o.connect(g);
+                    g.connect(out);
+                    o.start(time);
+                    o.stop(time + 1.8);
+                    nextAt += 3.5 + Math.random() * 4.5;
                 }
             }, 250);
 
@@ -628,13 +801,42 @@
             const eq = $('#eq');
             const tabs = $$('.track-tab', root);
 
+            const eqBars = [];
             if (eq) {
                 for (let i = 0; i < 18; i++) {
                     const b = document.createElement('i');
-                    b.style.setProperty('--sd', (0.5 + Math.random() * 0.85).toFixed(2) + 's');
-                    b.style.setProperty('--dl', (-Math.random() * 1.2).toFixed(2) + 's');
                     eq.appendChild(b);
+                    eqBars.push(b);
                 }
+            }
+
+            /* 频谱条由 AnalyserNode 实时驱动，声音越大跳得越高 */
+            let eqRaf = 0;
+            let eqBuf = null;
+            function drawEq() {
+                eqRaf = 0;
+                if (!playing || !analyser || !eqBars.length) return;
+                if (!eqBuf || eqBuf.length !== analyser.frequencyBinCount) {
+                    eqBuf = new Uint8Array(analyser.frequencyBinCount);
+                }
+                analyser.getByteFrequencyData(eqBuf);
+                const n = eqBars.length;
+                const maxBin = eqBuf.length - 2;
+                for (let i = 0; i < n; i++) {
+                    const bin = Math.min(maxBin, Math.floor(Math.pow(i / (n - 1), 1.35) * maxBin) + 1);
+                    const v = eqBuf[bin] / 255;
+                    const h = 0.12 + Math.pow(v, 1.25) * 0.88;
+                    eqBars[i].style.transform = 'scaleY(' + h.toFixed(3) + ')';
+                }
+                eqRaf = requestAnimationFrame(drawEq);
+            }
+            function startEq() {
+                if (eqRaf || !eqBars.length) return;
+                eqRaf = requestAnimationFrame(drawEq);
+            }
+            function stopEq() {
+                if (eqRaf) { cancelAnimationFrame(eqRaf); eqRaf = 0; }
+                eqBars.forEach((b) => { b.style.transform = ''; });
             }
 
             function setTrackUI() {
@@ -672,12 +874,15 @@
                     toast('音频启动失败：' + (err && err.message ? err.message : err));
                 }
                 setPlayingUI();
+                if (playing) startEq();
+                else stopEq();
             }
 
             function pauseTrack() {
                 if (active) { active.stop(); active = null; }
                 playing = false;
                 setPlayingUI();
+                stopEq();
             }
 
             if (playBtn) {

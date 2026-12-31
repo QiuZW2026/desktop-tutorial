@@ -792,13 +792,6 @@ body {
     transform: scaleY(0.14);
     transform-origin: bottom;
 }
-.radio.playing .eq i {
-    animation: eqb var(--sd, 0.9s) ease-in-out var(--dl, 0s) infinite alternate;
-}
-@keyframes eqb {
-    from { transform: scaleY(0.14); }
-    to { transform: scaleY(0.95); }
-}
 
 .radio-controls {
     position: relative;
@@ -843,9 +836,12 @@ body {
 .track-tabs {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 12px;
     margin-top: 26px;
+}
+@media (max-width: 860px) {
+    .track-tabs { grid-template-columns: repeat(2, 1fr); }
 }
 .track-tab {
     text-align: left;
